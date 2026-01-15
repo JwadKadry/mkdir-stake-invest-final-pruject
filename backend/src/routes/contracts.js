@@ -1,0 +1,141 @@
+const express = require("express");
+const Contract = require("../models/Contract");
+const User = require("../models/User");
+const Property = require("../models/Property");
+const requireAuth = require("../middlewares/requireAuth");
+const { saveContractPdf } = require("../utils/contractPdfPuppeteer");
+const path = require("path");
+
+const router = express.Router();
+
+// All routes require auth
+router.use(requireAuth);
+
+// GET /api/contracts/:id
+router.get("/:id", async (req, res) => {
+  try {
+    const userId = req.user?._id || req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ status: "ERROR", message: "Unauthorized" });
+    }
+
+    const { id } = req.params;
+    const contract = await Contract.findOne({ _id: id, userId })
+      .populate("propertyId", "title city imageUrl price")
+      .populate("investmentId", "amount")
+      .lean();
+
+    if (!contract) {
+      return res.status(404).json({ status: "ERROR", message: "Contract not found" });
+    }
+
+    const property = contract.propertyId || null;
+    const propertyValue = Number(contract.propertyValue || property?.price || 0);
+    const amount = Number(contract.amount || contract.investmentId?.amount || 0);
+    const ownershipPercent = Number(contract.ownershipPercent || 0);
+
+    return res.json({
+      status: "OK",
+      data: {
+        id: contract._id.toString(),
+        investmentId: contract.investmentId?._id?.toString() || null,
+        propertyId: property?._id?.toString() || null,
+        propertyTitle: property?.title || "",
+        propertyCity: property?.city || "",
+        propertyImageUrl: property?.imageUrl || "",
+        amount,
+        propertyValue,
+        ownershipPercent,
+        status: contract.status,
+        signedAt: contract.signedAt,
+        signerName: contract.signerName,
+      },
+    });
+  } catch (err) {
+    console.error("[getContract] Error:", err);
+    return res.status(500).json({ status: "ERROR", message: "Server error" });
+  }
+});
+
+// POST /api/contracts/:id/sign
+router.post("/:id/sign", async (req, res) => {
+  try {
+    const { name } = req.body || {};
+    const userId = req.user?._id || req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ status: "ERROR", message: "Unauthorized" });
+    }
+
+    const contract = await Contract.findOne({ _id: req.params.id, userId });
+    if (!contract) {
+      return res.status(404).json({ status: "ERROR", message: "Contract not found" });
+    }
+
+    if (!name || !String(name).trim()) {
+      return res.status(400).json({ status: "ERROR", message: "Signer name is required" });
+    }
+
+    if (contract.status !== "SIGNED") {
+      contract.status = "SIGNED";
+      contract.signedAt = new Date();
+    }
+    contract.signerName = String(name).trim();
+    contract.signerIp = req.ip;
+    contract.signerUserAgent = req.headers["user-agent"];
+
+    const user = await User.findById(contract.userId).lean();
+    const property = await Property.findById(contract.propertyId).lean();
+    if (!property) {
+      return res.status(500).json({ status: "ERROR", message: "Property not found for contract" });
+    }
+
+    const outDir = path.resolve(__dirname, "../../uploads/contracts");
+    const { filePath, sha256 } = await saveContractPdf({
+      contract,
+      user,
+      property,
+      outDir,
+    });
+
+    contract.pdfPath = filePath;
+    contract.pdfSha256 = sha256;
+    await contract.save();
+
+    return res.json({ status: "OK", propertyId: String(contract.propertyId) });
+  } catch (err) {
+    console.error("[signContract] Error:", err);
+    return res.status(500).json({ status: "ERROR", message: "Server error" });
+  }
+});
+
+// GET /api/contracts/:id/download
+router.get("/:id/download", async (req, res) => {
+  try {
+    const userId = req.user?._id || req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ status: "ERROR", message: "Unauthorized" });
+    }
+
+    const contract = await Contract.findOne({ _id: req.params.id, userId }).lean();
+    if (!contract) {
+      return res.status(404).json({ status: "ERROR", message: "Contract not found" });
+    }
+
+    if (contract.status !== "SIGNED" || !contract.pdfPath) {
+      return res.status(400).json({ status: "ERROR", message: "Contract not signed yet" });
+    }
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="contract_${contract._id}.pdf"`
+    );
+    return res.sendFile(path.resolve(contract.pdfPath));
+  } catch (err) {
+    console.error("[downloadContract] Error:", err);
+    return res.status(500).json({ status: "ERROR", message: "Server error" });
+  }
+});
+
+module.exports = router;
+

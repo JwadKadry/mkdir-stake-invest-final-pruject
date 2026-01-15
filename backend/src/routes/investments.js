@@ -1,7 +1,9 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const Investment = require("../models/Investment");
+const Property = require("../models/Property");
 const PropertyMeta = require("../models/PropertyMeta");
+const Contract = require("../models/Contract");
 const requireAuth = require("../middlewares/requireAuth");
 
 const router = express.Router();
@@ -22,6 +24,41 @@ function normalizeInvestmentSnapshot(inv) {
     city: finalCity,
     imageUrl: image
   };
+}
+
+function toMoneyNumber(value) {
+  const clean = String(value).replace(/[^\d.]/g, "");
+  const num = Number(clean);
+  return Number.isFinite(num) ? num : NaN;
+}
+
+async function createContractForInvestment(inv, userId) {
+  const existing = await Contract.findOne({ investmentId: inv._id, userId });
+  if (existing) {
+    return existing;
+  }
+
+  const property = await Property.findById(inv.propertyId).lean();
+  if (!property) {
+    throw new Error("Property not found for contract");
+  }
+
+  const propertyValue = Number(property.price);
+  if (!Number.isFinite(propertyValue) || propertyValue <= 0) {
+    throw new Error("Invalid property value");
+  }
+
+  const amount = Number(inv.amount);
+  const ownershipPercent = amount / propertyValue;
+
+  return Contract.create({
+    userId,
+    investmentId: inv._id,
+    propertyId: property._id,
+    amount,
+    propertyValue,
+    ownershipPercent,
+  });
 }
 
 // כל הראוטים כאן דורשים התחברות
@@ -151,6 +188,9 @@ router.get("/summary", async (req, res) => {
 // POST /api/investments (שומר עם userId)
 router.post("/", async (req, res) => {
   try {
+    console.log("propertyId received:", req.body.propertyId);
+    console.log("amount:", req.body.amount);
+
     // Always use userId from req.user, never from body
     const uid = req.user?._id || req.user?.id;
     if (!uid) {
@@ -163,10 +203,20 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ status: "ERROR", message: "propertyId is required" });
     }
 
-    const amt = Number(amount);
+    const amt = toMoneyNumber(amount);
     if (!Number.isFinite(amt) || amt <= 0) {
       return res.status(400).json({ status: "ERROR", message: "amount must be a positive number" });
     }
+
+    let property = null;
+    try {
+      if (mongoose.Types.ObjectId.isValid(propertyId)) {
+        property = await Property.findById(propertyId).lean();
+      }
+    } catch (err) {
+      console.warn("[investments] Failed to load property:", err?.message || err);
+    }
+    console.log("property found:", property);
 
     // ✅ Minimum investment validation
     const MIN_INVEST = 2000;
@@ -178,42 +228,9 @@ router.post("/", async (req, res) => {
     const fee = Math.round(amt * feeRate);
     const totalCharged = amt + fee; // מה שהמשתמש שילם בפועל
 
-    // 1. Get or create PropertyMeta for targetAmount
-    let targetAmount;
-    try {
-      let meta = await PropertyMeta.findOne({ propertyId: String(propertyId) });
-      if (!meta) {
-        // PropertyMeta doesn't exist - create it
-        let initialTargetAmount = 250000; // Safe default fallback
-        
-        // If client provided targetAmount, validate and use it
-        if (clientTargetAmount !== undefined) {
-          const clientTarget = Number(clientTargetAmount);
-          if (Number.isFinite(clientTarget) && clientTarget > 0) {
-            // Validate range: 120000..3000000 (✅ עד 3 מיליון - דמו)
-            const MIN_TARGET = 120000;
-            const MAX_TARGET = 3000000;
-            if (clientTarget >= MIN_TARGET && clientTarget <= MAX_TARGET) {
-              initialTargetAmount = clientTarget;
-            } else {
-              console.warn(`[PropertyMeta] Client targetAmount ${clientTarget} out of range [${MIN_TARGET}..${MAX_TARGET}], using default`);
-            }
-          } else {
-            console.warn(`[PropertyMeta] Invalid client targetAmount: ${clientTargetAmount}, using default`);
-          }
-        } else {
-          console.warn(`[PropertyMeta] PropertyMeta not found for propertyId ${propertyId} and no client targetAmount provided, using default ${initialTargetAmount}`);
-        }
-        
-        meta = await PropertyMeta.create({ propertyId: String(propertyId), targetAmount: initialTargetAmount });
-      }
-      // If PropertyMeta exists, ignore client targetAmount (server value takes precedence)
-      targetAmount = meta.targetAmount;
-    } catch (err) {
-      console.error("Error getting/creating PropertyMeta:", err);
-      // Fallback to safe default if DB operation fails
-      targetAmount = 250000;
-    }
+    // 1. Get targetAmount from Property (Mongo) only
+    const dbTarget = Number(property?.targetAmount);
+    const targetAmount = (Number.isFinite(dbTarget) && dbTarget > 0) ? dbTarget : null;
 
     // 2. Compute totalInvested (ACTIVE only)
     const agg = await Investment.aggregate([
@@ -231,7 +248,13 @@ router.post("/", async (req, res) => {
       }
     ]);
     const totalInvested = agg[0]?.totalInvested || 0;
-    const remaining = Math.max(0, targetAmount - totalInvested);
+    let remaining = Infinity;
+    if (Number.isFinite(Number(targetAmount)) && Number(targetAmount) > 0) {
+      remaining = Math.max(0, targetAmount - totalInvested);
+    }
+    console.log("targetAmount:", targetAmount);
+    console.log("totalInvested:", totalInvested);
+    console.log("remaining:", remaining);
 
     // 3. Validate amount > 0 and remaining > 0
     if (amt <= 0) {
@@ -241,7 +264,7 @@ router.post("/", async (req, res) => {
       });
     }
 
-    if (remaining <= 0) {
+    if (Number.isFinite(remaining) && remaining <= 0) {
       return res.status(400).json({
         status: "ERROR",
         message: "Property is fully funded",
@@ -318,10 +341,18 @@ router.post("/:id/pay", async (req, res) => {
     inv.paidAt = new Date(); // Mark payment timestamp
     await inv.save();
 
+    let contract;
+    try {
+      contract = await createContractForInvestment(inv, userId);
+    } catch (err) {
+      return res.status(500).json({ status: "ERROR", message: err?.message || "Contract creation failed" });
+    }
+
     return res.json({ 
       status: "OK", 
       message: "Payment confirmed", 
-      data: { id: inv._id.toString() } 
+      data: { id: inv._id.toString() },
+      contractId: contract._id.toString(),
     });
   } catch (err) {
     console.error("[payInvestment] Error:", err);
@@ -350,9 +381,17 @@ router.post("/:id/confirm", async (req, res) => {
     inv.paidAt = new Date();
     await inv.save();
 
+    let contract;
+    try {
+      contract = await createContractForInvestment(inv, userId);
+    } catch (err) {
+      return res.status(500).json({ status: "ERROR", message: err?.message || "Contract creation failed" });
+    }
+
     return res.json({ 
       status: "OK", 
-      data: inv 
+      data: inv,
+      contractId: contract._id.toString(),
     });
   } catch (e) {
     console.error("Confirm payment error:", e);

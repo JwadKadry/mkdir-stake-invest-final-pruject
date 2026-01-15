@@ -96,7 +96,12 @@ document.getElementById("payBtn").addEventListener("click", async () => {
       throw new Error(data?.message || "Payment failed");
     }
 
-    // ✅ Return to property page
+    if (data?.contractId) {
+      window.location.href = `/contract.html?contractId=${encodeURIComponent(data.contractId)}`;
+      return;
+    }
+
+    // ✅ Fallback to property page if no contract returned
     window.location.href = `/property.html?id=${encodeURIComponent(propertyId)}`;
   } catch (err) {
     console.error("Payment error:", err);

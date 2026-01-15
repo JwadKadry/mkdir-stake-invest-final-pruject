@@ -123,6 +123,12 @@ function fmtILS(n) {
   return `${Number(n || 0).toLocaleString("he-IL")} ₪`;
 }
 
+function toMoneyNumber(value) {
+  const clean = String(value).replace(/[^\d.]/g, "");
+  const num = Number(clean);
+  return Number.isFinite(num) ? num : NaN;
+}
+
 function setError(msg) {
   if (!investError) return;
   if (!msg) {
@@ -160,12 +166,15 @@ function isValidAmount(amt) {
 
 function recalc() {
   // ✅ amount = נטו לנכס (מה שהמשתמש מזין)
-  const amount = Number(investAmount.value || 0);
+  const amount = toMoneyNumber(investAmount?.value ?? 0);
 
   // ✅ Calculate remaining if property data is available
   const targetAmount = p?.targetAmount || 0;
   const totalInvested = p?.totalInvested || 0;
-  const remaining = Math.max(0, targetAmount - totalInvested);
+  let remaining = null;
+  if (Number.isFinite(Number(targetAmount)) && Number(targetAmount) > 0) {
+    remaining = Math.max(0, targetAmount - totalInvested);
+  }
   
   // ✅ Set slider max dynamically based on remaining
   if (investRange && Number.isFinite(remaining) && remaining > 0) {
@@ -174,7 +183,7 @@ function recalc() {
   
   // ✅ Use validateInvestmentAmount if we have remaining, otherwise use isValidAmount
   let err = "";
-  if (targetAmount > 0 && remaining > 0) {
+  if (Number.isFinite(remaining) && remaining > 0) {
     const v = validateInvestmentAmount(amount, remaining);
     if (!v.ok) {
       err = v.msg;
@@ -206,8 +215,8 @@ function recalc() {
 
 // sync number -> range
 investAmount?.addEventListener("input", () => {
-  const amt = Number(investAmount.value || 0);
-  if (investRange) investRange.value = String(amt);
+  const amt = toMoneyNumber(investAmount.value || 0);
+  if (investRange && Number.isFinite(amt)) investRange.value = String(amt);
   recalc();
 });
 
@@ -252,10 +261,11 @@ investBtn?.addEventListener("click", async () => {
 // confirm investment
 confirmBtn?.addEventListener("click", async () => {
   // ✅ amount = נטו לנכס (מה שהמשתמש מזין)
-  const amount = Number(investAmount.value || 0);
+  const amount = toMoneyNumber(investAmount?.value ?? investRange?.value ?? 0);
   
-  // ✅ Use propertyId from URL (already extracted at top of file)
-  if (!propertyId) {
+  // ✅ Prefer Mongo id if present, fallback to URL id
+  const apiPropertyId = p?._id || p?.id || propertyId;
+  if (!apiPropertyId) {
     alert("שגיאה: מזהה נכס חסר");
     return;
   }
@@ -267,17 +277,20 @@ confirmBtn?.addEventListener("click", async () => {
   const targetAmount = p?.targetAmount || null;
   const totalInvested = p?.totalInvested || 0;
   
-  // ✅ Calculate remaining amount
-  const remaining = Math.max(0, (targetAmount || 0) - (totalInvested || 0));
+  // ✅ Calculate remaining amount only when targetAmount is real
+  let remaining = null;
+  if (Number.isFinite(Number(targetAmount)) && Number(targetAmount) > 0) {
+    remaining = Math.max(0, (targetAmount || 0) - (totalInvested || 0));
+  }
   
   // ✅ Check if amount exceeds remaining
-  if (amount > remaining) {
+  if (Number.isFinite(remaining) && amount > remaining) {
     alert(`אפשר להשקיע עד ₪${remaining.toLocaleString("he-IL")} כדי לא לעבור 100%`);
     return;
   }
   
   // ✅ Validate with exception for closing property
-  const v = validateInvestmentAmount(amount, remaining);
+  const v = validateInvestmentAmount(amount, Number.isFinite(remaining) ? remaining : Infinity);
   if (!v.ok) {
     alert(v.msg);
     return;
@@ -291,8 +304,11 @@ confirmBtn?.addEventListener("click", async () => {
 
   try {
     // ✅ שולחים רק amount - השרת מחשב fee ו-totalCharged מחדש
-    const payload = {
-      propertyId,
+  console.log("[INVEST] propertyId(url)=", propertyId, "p._id=", p?._id, "p.id=", p?.id, "p.attomId=", p?.attomId);
+  console.log("[INVEST] amount=", amount, "targetAmount=", p?.targetAmount, "totalInvested=", p?.totalInvested);
+
+  const payload = {
+    propertyId: apiPropertyId,
       amount: amount, // ✅ נטו לנכס בלבד
       paymentMethod: "card", // Default for demo
       title,
@@ -300,9 +316,10 @@ confirmBtn?.addEventListener("click", async () => {
       imageUrl,
     };
 
-    // Add targetAmount if available
-    if (targetAmount && Number.isFinite(Number(targetAmount)) && Number(targetAmount) > 0) {
-      payload.targetAmount = targetAmount;
+  // Add targetAmount if available
+  const ta = Number(p?.targetAmount);
+  if (Number.isFinite(ta) && ta > 0) {
+    payload.targetAmount = ta;
     }
 
     const res = await fetchFn("/api/investments", {

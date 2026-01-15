@@ -6,6 +6,12 @@ function fmtILS(n) {
   return `${Number(n || 0).toLocaleString("he-IL")} ₪`;
 }
 
+function toMoneyNumber(value) {
+  const clean = String(value).replace(/[^\d.]/g, "");
+  const num = Number(clean);
+  return Number.isFinite(num) ? num : NaN;
+}
+
 function showErr(msg) {
   const el = qs("err");
   el.style.display = "block";
@@ -32,7 +38,7 @@ if (!propertyId || propertyId === "undefined") {
 const title = params.get("title") || "—";
 const city = params.get("city") || "—";
 const imageUrl = params.get("imageUrl") || "";
-let amount = Number(params.get("amount") || 0);
+let amount = toMoneyNumber(params.get("amount") || 0);
 const targetAmountParam = params.get("targetAmount"); // Optional, from property page
 
 const feeRate = 0.01;
@@ -53,7 +59,7 @@ function calcMaxAmount(remaining) {
 }
 
 function clampAmountToMax(inputAmount, maxAmount) {
-  const a = Number(inputAmount || 0);
+  const a = toMoneyNumber(inputAmount || 0);
   if (!Number.isFinite(a)) return 0;
   return Math.min(a, maxAmount);
 }
@@ -92,7 +98,7 @@ async function initLimitUI() {
     }
 
     // אם הגיע amount מה-URL, נחתוך אותו למקסימום
-    const current = Number(params.get("amount") || 0);
+    const current = toMoneyNumber(params.get("amount") || 0);
     const safe = clampAmountToMax(current, maxAmount);
 
     if (safe !== current && current > 0) {
