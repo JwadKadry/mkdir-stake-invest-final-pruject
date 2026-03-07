@@ -21,6 +21,70 @@ function hideError() {
   errorEl.style.display = "none";
 }
 
+const canvas = document.getElementById("signatureCanvas");
+const clearBtn = document.getElementById("clearSignatureBtn");
+const saveBtn = document.getElementById("saveSignatureBtn");
+const messageEl = document.getElementById("contractMessage");
+const signSection = document.querySelector(".contract-sign-section");
+
+function setMessage(text, isError = true) {
+  if (!messageEl) return;
+  messageEl.textContent = text;
+  messageEl.style.color = isError ? "#b91c1c" : "#15803d";
+}
+
+function hideSignatureSectionAfterSuccess() {
+  if (signSection) {
+    signSection.style.display = "none";
+  }
+}
+
+function showSignedBanner(text = "החוזה נחתם בהצלחה.") {
+  const container = signSection?.parentElement;
+  if (!container) return;
+
+  let banner = container.querySelector(".contract-signed-banner");
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.className = "contract-signed-banner";
+    container.appendChild(banner);
+  }
+
+  banner.textContent = text;
+}
+
+function resizeCanvas(canvasEl) {
+  const ratio = Math.max(window.devicePixelRatio || 1, 1);
+  canvasEl.width = canvasEl.offsetWidth * ratio;
+  canvasEl.height = canvasEl.offsetHeight * ratio;
+  canvasEl.getContext("2d").scale(ratio, ratio);
+}
+
+let signaturePad;
+
+function initSignaturePad() {
+  if (!canvas || !window.SignaturePad) return;
+
+  resizeCanvas(canvas);
+  signaturePad = new window.SignaturePad(canvas, {
+    minWidth: 1,
+    maxWidth: 2.5,
+    penColor: "#111827",
+  });
+
+  window.addEventListener("resize", () => {
+    const hadSignature = signaturePad && !signaturePad.isEmpty();
+    const oldData = hadSignature ? signaturePad.toData() : null;
+
+    resizeCanvas(canvas);
+    signaturePad.clear();
+
+    if (oldData) {
+      signaturePad.fromData(oldData);
+    }
+  });
+}
+
 function updateSignButtonState() {
   const name = el("signerName")?.value?.trim();
   const agreed = el("agreeCheck")?.checked;
@@ -78,6 +142,17 @@ async function loadContract() {
         signStatus.textContent = "החוזה כבר נחתם";
         signStatus.style.display = "block";
       }
+      if (saveBtn) saveBtn.disabled = true;
+      if (clearBtn) clearBtn.disabled = true;
+      setMessage("החוזה כבר נחתם.", false);
+    }
+
+    if (data.signatureDataUrl || data.signedDate) {
+      hideSignatureSectionAfterSuccess();
+      const signedText = data.signedDate
+        ? `החוזה כבר נחתם בתאריך ${new Date(data.signedDate).toLocaleString("he-IL")}`
+        : "החוזה כבר נחתם בהצלחה.";
+      showSignedBanner(signedText);
     }
 
     hideError();
@@ -98,6 +173,69 @@ el("signerName")?.addEventListener("input", () => {
 });
 
 el("agreeCheck")?.addEventListener("change", updateSignButtonState);
+
+clearBtn?.addEventListener("click", () => {
+  signaturePad?.clear();
+  setMessage("");
+});
+
+saveBtn?.addEventListener("click", async () => {
+  let saved = false;
+  try {
+    if (!contractId) {
+      setMessage("חסר contractId");
+      return;
+    }
+
+    if (!signaturePad || signaturePad.isEmpty()) {
+      setMessage("יש לחתום לפני האישור.");
+      return;
+    }
+
+    saveBtn.disabled = true;
+    setMessage("");
+
+    const signatureDataUrl = signaturePad.toDataURL("image/png");
+    const name = el("signerName")?.value?.trim() || "";
+
+    const res = await fetch(`/api/contracts/${contractId}/sign`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      credentials: "include",
+      body: JSON.stringify({ signatureDataUrl, name }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.error || "Failed to save signature");
+    }
+
+    const signBox = el("signBox");
+    const signStatus = el("signStatus");
+    if (signBox) signBox.style.display = "none";
+    if (signStatus) {
+      signStatus.textContent = "החתימה נשמרה בהצלחה";
+      signStatus.style.display = "block";
+    }
+
+    saveBtn.disabled = true;
+    if (clearBtn) clearBtn.disabled = true;
+    setMessage("החוזה נחתם בהצלחה.", false);
+    showSignedBanner("החוזה נחתם בהצלחה.");
+    hideSignatureSectionAfterSuccess();
+    saved = true;
+  } catch (err) {
+    console.error("Save signature error:", err);
+    setMessage("אירעה שגיאה בשמירת החתימה.");
+  } finally {
+    if (!saved) {
+      saveBtn.disabled = false;
+    }
+  }
+});
 
 el("signBtn")?.addEventListener("click", async () => {
   const name = el("signerName")?.value?.trim();
@@ -157,5 +295,6 @@ el("backToPropertyBtn")?.addEventListener("click", () => {
   }
 });
 
+initSignaturePad();
 loadContract();
 

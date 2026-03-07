@@ -100,9 +100,93 @@
       background: #9ca3af;
       cursor: not-allowed;
     }
+    .checkout-box {
+      margin-top: 20px;
+    }
+    .paypal-box,
+    .card-box {
+      margin-top: 16px;
+    }
+    .card-box {
+      background: #f8fafc;
+      border: 1px solid #e5e7eb;
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .field-group label {
+      font-size: 14px;
+      font-weight: 600;
+      color: #111827;
+    }
+    .field-group input {
+      height: 46px;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      padding: 0 14px;
+      font-size: 15px;
+      background: #fff;
+    }
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .paypal-field {
+      min-height: 46px;
+      background: #fff;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .card-submit-btn {
+      width: 100%;
+      height: 48px;
+      border: none;
+      border-radius: 12px;
+      background: #111827;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .card-submit-btn:hover {
+      background: #1f2937;
+    }
+    #paypal-button-container {
+      margin-top: 12px;
+    }
+    .payment-method {
+      min-height: 64px;
+    }
+    .summary {
+      margin-bottom: 10px;
+    }
+    @media (max-width: 520px) {
+      .payment-wrap {
+        padding: 22px 18px;
+        border-radius: 14px;
+      }
+      .field-row {
+        grid-template-columns: 1fr;
+      }
+    }
+    .ai-chat-widget {
+      left: 14px !important;
+      bottom: 14px !important;
+    }
+    .ai-chat-box {
+      height: 380px !important;
+    }
   </style>
 </head>
-<body>
+<body data-page="payment">
   <div class="payment-wrap">
     <a href="#" class="back-link" id="backBtn">← חזרה</a>
     <h1>תשלום</h1>
@@ -111,12 +195,12 @@
 
     <div class="payment-methods">
       <div class="payment-method selected" data-method="card">
-        <input type="radio" name="paymentMethod" id="card" value="card" checked />
-        <label for="card">💳 כרטיס אשראי</label>
+        <input type="radio" name="paymentMethod" id="cardMethod" value="card" checked />
+        <label for="cardMethod">💳 כרטיס אשראי</label>
       </div>
-      <div class="payment-method" data-method="bank">
-        <input type="radio" name="paymentMethod" id="bank" value="bank" />
-        <label for="bank">🏦 העברה בנקאית</label>
+      <div class="payment-method" data-method="paypal">
+        <input type="radio" name="paymentMethod" id="paypalMethod" value="paypal" />
+        <label for="paypalMethod">🅿️ PayPal</label>
       </div>
     </div>
 
@@ -135,10 +219,69 @@
       </div>
     </div>
 
-    <button class="pay-btn" id="payBtn">אשר תשלום</button>
-  </div>
+    <button class="pay-btn" id="payBtn" style="display:none">אשר תשלום</button>
 
+    <div class="checkout-box">
+      <div id="paypal-button-container" class="paypal-box"></div>
+
+      <div id="card-fields-wrapper" class="card-box" style="display:none;">
+        <div class="field-group">
+          <label for="card-holder-name">שם בעל הכרטיס</label>
+          <input id="card-holder-name" type="text" placeholder="הזן שם מלא" />
+        </div>
+
+        <div class="field-group">
+          <label>מספר כרטיס</label>
+          <div id="card-number-field-container" class="paypal-field"></div>
+        </div>
+
+        <div class="field-row">
+          <div class="field-group">
+            <label>תוקף</label>
+            <div id="card-expiry-field-container" class="paypal-field"></div>
+          </div>
+
+          <div class="field-group">
+            <label>CVV</label>
+            <div id="card-cvv-field-container" class="paypal-field"></div>
+          </div>
+        </div>
+
+        <button id="card-pay-btn" type="button" class="card-submit-btn">שלם בכרטיס</button>
+      </div>
+    </div>
+  </div>
+  <div class="ai-chat-widget">
+    <button id="aiChatToggle" class="ai-chat-toggle">AI</button>
+
+    <div id="aiChatBox" class="ai-chat-box">
+      <div class="ai-chat-header">Stake AI Assistant</div>
+
+      <div id="aiChatMessages" class="ai-chat-messages">
+        <div class="ai-msg bot">
+          שלום, אני העוזר של Stake. אפשר לשאול אותי על השקעה, חוזים, תשלום, תיק השקעות ו-rewards.
+        </div>
+      </div>
+
+      <form id="aiChatForm" class="ai-chat-form">
+        <input
+          id="aiChatInput"
+          type="text"
+          placeholder="כתוב שאלה..."
+          autocomplete="off"
+        />
+        <button type="submit">שלח</button>
+      </form>
+    </div>
+  </div>
+  <script src="https://www.paypal.com/sdk/js?client-id=AbsYWG24pcM5bMnU4gX6DOC0tMCI8SG4lvmd1oRe4srl-nI6UZkOpcavHBrF4dqWAS8YoDb6wgk7qUTX&components=buttons,card-fields&currency=ILS"></script>
+  <script>
+    console.log("window.paypal:", window.paypal);
+    console.log("window.paypal.Buttons:", typeof window.paypal?.Buttons);
+    console.log("window.paypal.CardFields:", typeof window.paypal?.CardFields);
+  </script>
   <script type="module" src="./js/payment.js"></script>
+  <script type="module" src="./js/ai-chat.js"></script>
 </body>
 </html>
 

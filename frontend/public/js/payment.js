@@ -1,63 +1,11 @@
-// payment.js - Payment page handler
+const paypalButtonsContainer = document.getElementById("paypal-button-container");
+const cardFieldsWrapper = document.getElementById("card-fields-wrapper");
+const cardPayBtn = document.getElementById("card-pay-btn");
+const payBtn = document.getElementById("payBtn");
 
-const params = new URLSearchParams(window.location.search);
-const investmentId = params.get("investmentId");
-const propertyId = params.get("propertyId");
-
-if (!investmentId || !propertyId) {
-  alert("שגיאה: פרטי השקעה חסרים");
-  window.location.href = "/index.html";
-}
-
-// Back button
-document.getElementById("backBtn").addEventListener("click", (e) => {
-  e.preventDefault();
-  window.history.back();
-});
-
-// Payment method selection
+const cardRadio = document.getElementById("cardMethod");
+const paypalRadio = document.getElementById("paypalMethod");
 const paymentMethods = document.querySelectorAll(".payment-method");
-let selectedMethod = "card";
-
-paymentMethods.forEach((method) => {
-  method.addEventListener("click", () => {
-    paymentMethods.forEach((m) => m.classList.remove("selected"));
-    method.classList.add("selected");
-    const input = method.querySelector('input[type="radio"]');
-    if (input) {
-      input.checked = true;
-      selectedMethod = input.value;
-    }
-  });
-});
-
-// Load investment details
-async function loadInvestmentDetails() {
-  try {
-    const res = await fetch(`/api/investments/${investmentId}`, {
-      credentials: "include",
-    });
-
-    if (!res.ok) {
-      throw new Error("Failed to load investment details");
-    }
-
-    const json = await res.json();
-    const inv = json.data || json;
-
-    // Update summary
-    const amount = Number(inv.amount || 0);
-    const fee = Number(inv.fee || 0);
-    const total = Number(inv.total || amount + fee);
-
-    document.getElementById("amount").textContent = `${amount.toLocaleString("he-IL")} ₪`;
-    document.getElementById("fee").textContent = `${fee.toLocaleString("he-IL")} ₪`;
-    document.getElementById("total").textContent = `${total.toLocaleString("he-IL")} ₪`;
-  } catch (e) {
-    console.error("Error loading investment:", e);
-    showError("שגיאה בטעינת פרטי השקעה");
-  }
-}
 
 function showError(msg) {
   const errorEl = document.getElementById("error");
@@ -74,42 +22,176 @@ function hideError() {
   }
 }
 
-// Pay button
-document.getElementById("payBtn").addEventListener("click", async () => {
-  const payBtn = document.getElementById("payBtn");
-  payBtn.disabled = true;
-  hideError();
+function formatMoney(value) {
+  return `${Number(value || 0).toLocaleString("he-IL")} ₪`;
+}
 
-  try {
-    const res = await fetch(`/api/investments/${investmentId}/pay`, {
-      method: "POST",
-      credentials: "include", // ✅ Required - sends session cookie
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        paymentMethod: selectedMethod,
-      }),
+function syncPaymentMethodSelection() {
+  paymentMethods.forEach((method) => {
+    method.addEventListener("click", () => {
+      const input = method.querySelector('input[type="radio"]');
+      if (!input || input.disabled) return;
+
+      input.checked = true;
+      togglePaymentMethodUI();
     });
+  });
+}
 
-    const data = await res.json();
+function togglePaymentMethodUI() {
+  const isCard = !!cardRadio?.checked;
+  const isPaypal = !!paypalRadio?.checked;
 
-    if (!res.ok) {
-      throw new Error(data?.message || "Payment failed");
-    }
-
-    if (data?.contractId) {
-      window.location.href = `/contract.html?contractId=${encodeURIComponent(data.contractId)}`;
-      return;
-    }
-
-    // ✅ Fallback to property page if no contract returned
-    window.location.href = `/property.html?id=${encodeURIComponent(propertyId)}`;
-  } catch (err) {
-    console.error("Payment error:", err);
-    showError(err.message || "שגיאה באישור התשלום");
-    payBtn.disabled = false;
+  if (cardFieldsWrapper) {
+    cardFieldsWrapper.style.display = isCard ? "block" : "none";
   }
+
+  if (paypalButtonsContainer) {
+    paypalButtonsContainer.style.display = isPaypal ? "block" : "none";
+  }
+
+  paymentMethods.forEach((item) => item.classList.remove("selected"));
+  if (isCard) {
+    document.querySelector('.payment-method[data-method="card"]')?.classList.add("selected");
+  }
+  if (isPaypal) {
+    document.querySelector('.payment-method[data-method="paypal"]')?.classList.add("selected");
+  }
+}
+
+async function createPayPalOrder(investmentId, amount) {
+  const res = await fetch("/api/payments/create-order", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ investmentId, amount }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Failed to create order");
+  return data.orderID;
+}
+
+async function capturePayPalOrder(orderID, investmentId) {
+  const res = await fetch("/api/payments/capture-order", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ orderID, investmentId }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Failed to capture order");
+  return data;
+}
+
+document.getElementById("backBtn")?.addEventListener("click", (e) => {
+  e.preventDefault();
+  window.history.back();
 });
 
-// Load investment details on page load
-loadInvestmentDetails();
+(async function initPayment() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const investmentId = params.get("investmentId");
+    if (!investmentId) throw new Error("Missing investmentId");
+
+    const invRes = await fetch(`/api/investments/${investmentId}`, {
+      credentials: "include",
+    });
+    const investmentJson = await invRes.json();
+    if (!invRes.ok) throw new Error(investmentJson.error || investmentJson.message || "Failed to load investment");
+
+    const investment = investmentJson.data || investmentJson;
+    const amount = Number(investment.amount || 0);
+    const fee = Number(investment.fee || 0);
+    const total = Number(investment.totalCharged || investment.total || amount + fee);
+
+    document.getElementById("amount").textContent = formatMoney(amount);
+    document.getElementById("fee").textContent = formatMoney(fee);
+    document.getElementById("total").textContent = formatMoney(total);
+
+    if (payBtn) {
+      payBtn.disabled = true;
+      payBtn.textContent = "בחר אמצעי תשלום למטה";
+    }
+
+    if (!window.paypal) {
+      throw new Error("PayPal SDK not loaded");
+    }
+
+    syncPaymentMethodSelection();
+
+    window.paypal.Buttons({
+      async createOrder() {
+        return createPayPalOrder(investmentId, amount);
+      },
+      async onApprove(data) {
+        const capture = await capturePayPalOrder(data.orderID, investmentId);
+        window.location.href = `/contract.html?contractId=${capture.contractId}`;
+      },
+      onError(err) {
+        console.error("PayPal button error:", err);
+        alert("אירעה שגיאה בתשלום דרך PayPal.");
+      },
+    }).render("#paypal-button-container");
+
+    if (window.paypal.CardFields) {
+      const cardField = window.paypal.CardFields({
+        createOrder: () => createPayPalOrder(investmentId, amount),
+        async onApprove(data) {
+          const capture = await capturePayPalOrder(data.orderID, investmentId);
+          window.location.href = `/contract.html?contractId=${capture.contractId}`;
+        },
+        onError(err) {
+          console.error("CardFields error:", err);
+          alert("אירעה שגיאה בתשלום בכרטיס.");
+        },
+        style: {
+          input: {
+            color: "#1f2937",
+            "font-size": "16px",
+          },
+          ".invalid": {
+            color: "#dc2626",
+          },
+        },
+      });
+
+      if (cardField.isEligible()) {
+        const numberField = cardField.NumberField();
+        const cvvField = cardField.CVVField();
+        const expiryField = cardField.ExpiryField();
+
+        await numberField.render("#card-number-field-container");
+        await cvvField.render("#card-cvv-field-container");
+        await expiryField.render("#card-expiry-field-container");
+
+        cardPayBtn?.addEventListener("click", async () => {
+          try {
+            hideError();
+            cardPayBtn.disabled = true;
+            await cardField.submit({
+              cardholderName: document.getElementById("card-holder-name")?.value || "",
+            });
+          } catch (err) {
+            console.error("Card submit error:", err);
+            alert("לא ניתן להשלים את תשלום הכרטיס.");
+          } finally {
+            cardPayBtn.disabled = false;
+          }
+        });
+      } else {
+        console.warn("Card fields are not eligible for this PayPal app/account.");
+      }
+    }
+
+    cardRadio?.addEventListener("change", togglePaymentMethodUI);
+    paypalRadio?.addEventListener("change", togglePaymentMethodUI);
+    togglePaymentMethodUI();
+  } catch (err) {
+    console.error("Payment init error:", err);
+    showError("שגיאה בטעינת התשלום");
+  }
+})();
 

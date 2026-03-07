@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="./css/styles.css" />
   <link rel="stylesheet" href="./css/property.css" />
 </head>
-<body>
+<body data-page="property">
   <div class="details-wrap">
     <div class="details-top">
       <div class="property-actions" style="display:flex;gap:8px;align-items:center">
@@ -221,11 +221,36 @@
     </form>
   </dialog>
 
+  <div class="ai-chat-widget">
+    <button id="aiChatToggle" class="ai-chat-toggle">AI</button>
+
+    <div id="aiChatBox" class="ai-chat-box">
+      <div class="ai-chat-header">Stake AI Assistant</div>
+
+      <div id="aiChatMessages" class="ai-chat-messages">
+        <div class="ai-msg bot">
+          שלום, אני העוזר של Stake. אפשר לשאול אותי על השקעה, חוזים, תשלום, תיק השקעות ו-rewards.
+        </div>
+      </div>
+
+      <form id="aiChatForm" class="ai-chat-form">
+        <input
+          id="aiChatInput"
+          type="text"
+          placeholder="כתוב שאלה..."
+          autocomplete="off"
+        />
+        <button type="submit">שלח</button>
+      </form>
+    </div>
+  </div>
+
   <script type="module">
     // ✅ Sync auth state from server (not localStorage)
     import { updateAuthNav } from "./js/auth-ui.js";
     await updateAuthNav();
   </script>
   <script type="module" src="./js/property.js"></script>
+  <script type="module" src="./js/ai-chat.js"></script>
 </body>
 </html>

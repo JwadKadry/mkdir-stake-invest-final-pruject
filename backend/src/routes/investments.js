@@ -3,8 +3,8 @@ const mongoose = require("mongoose");
 const Investment = require("../models/Investment");
 const Property = require("../models/Property");
 const PropertyMeta = require("../models/PropertyMeta");
-const Contract = require("../models/Contract");
 const requireAuth = require("../middlewares/requireAuth");
+const { finalizeInvestmentPayment } = require("../services/investmentPayment.service");
 
 const router = express.Router();
 
@@ -30,35 +30,6 @@ function toMoneyNumber(value) {
   const clean = String(value).replace(/[^\d.]/g, "");
   const num = Number(clean);
   return Number.isFinite(num) ? num : NaN;
-}
-
-async function createContractForInvestment(inv, userId) {
-  const existing = await Contract.findOne({ investmentId: inv._id, userId });
-  if (existing) {
-    return existing;
-  }
-
-  const property = await Property.findById(inv.propertyId).lean();
-  if (!property) {
-    throw new Error("Property not found for contract");
-  }
-
-  const propertyValue = Number(property.price);
-  if (!Number.isFinite(propertyValue) || propertyValue <= 0) {
-    throw new Error("Invalid property value");
-  }
-
-  const amount = Number(inv.amount);
-  const ownershipPercent = amount / propertyValue;
-
-  return Contract.create({
-    userId,
-    investmentId: inv._id,
-    propertyId: property._id,
-    amount,
-    propertyValue,
-    ownershipPercent,
-  });
 }
 
 // כל הראוטים כאן דורשים התחברות
@@ -329,24 +300,12 @@ router.post("/:id/pay", async (req, res) => {
 
     const { id } = req.params;
     const { paymentMethod } = req.body;
-
-    const inv = await Investment.findOne({ _id: id, userId });
-    if (!inv) {
-      return res.status(404).json({ status: "ERROR", message: "Investment not found" });
-    }
-
-    // Update payment method and mark as paid
-    inv.paymentMethod = paymentMethod || "card";
-    inv.status = "ACTIVE"; // Ensure it's active
-    inv.paidAt = new Date(); // Mark payment timestamp
-    await inv.save();
-
-    let contract;
-    try {
-      contract = await createContractForInvestment(inv, userId);
-    } catch (err) {
-      return res.status(500).json({ status: "ERROR", message: err?.message || "Contract creation failed" });
-    }
+    const { investment: inv, contract } = await finalizeInvestmentPayment({
+      investmentId: id,
+      userId,
+      paymentMethod: paymentMethod || "card",
+      paymentProvider: paymentMethod || "card",
+    });
 
     return res.json({ 
       status: "OK", 
@@ -356,7 +315,10 @@ router.post("/:id/pay", async (req, res) => {
     });
   } catch (err) {
     console.error("[payInvestment] Error:", err);
-    return res.status(500).json({ status: "ERROR", message: "Server error" });
+    return res.status(err.statusCode || 500).json({
+      status: "ERROR",
+      message: err?.message || "Server error",
+    });
   }
 });
 
@@ -370,23 +332,12 @@ router.post("/:id/confirm", async (req, res) => {
 
     const { id } = req.params;
     const { paymentMethod } = req.body;
-
-    const inv = await Investment.findOne({ _id: id, userId });
-    if (!inv) {
-      return res.status(404).json({ status: "ERROR", message: "Investment not found" });
-    }
-
-    inv.paymentMethod = paymentMethod || "card";
-    inv.status = "ACTIVE";
-    inv.paidAt = new Date();
-    await inv.save();
-
-    let contract;
-    try {
-      contract = await createContractForInvestment(inv, userId);
-    } catch (err) {
-      return res.status(500).json({ status: "ERROR", message: err?.message || "Contract creation failed" });
-    }
+    const { investment: inv, contract } = await finalizeInvestmentPayment({
+      investmentId: id,
+      userId,
+      paymentMethod: paymentMethod || "card",
+      paymentProvider: paymentMethod || "card",
+    });
 
     return res.json({ 
       status: "OK", 
@@ -395,7 +346,7 @@ router.post("/:id/confirm", async (req, res) => {
     });
   } catch (e) {
     console.error("Confirm payment error:", e);
-    res.status(500).json({ status: "ERROR", message: "server error" });
+    res.status(e.statusCode || 500).json({ status: "ERROR", message: e?.message || "server error" });
   }
 });
 
