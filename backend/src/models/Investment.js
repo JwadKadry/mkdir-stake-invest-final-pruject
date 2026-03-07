@@ -19,12 +19,12 @@ const InvestmentSchema = new mongoose.Schema(
     total: { type: Number, default: 0 }, // תאימות לאחור - totalCharged
     totalCharged: { type: Number, default: 0 }, // מה שהמשתמש שילם בפועל = amount + fee
     paymentMethod: { type: String, default: "card" },
-    paymentStatus: { type: String, default: null },
+    paymentStatus: { type: String, enum: ["pending", "paid", "failed", "cancelled"], default: "pending" },
     paymentProvider: { type: String, default: null },
     paymentOrderId: { type: String, default: null },
     paymentCapturedAt: { type: Date, default: null },
 
-    status: { type: String, enum: ["ACTIVE", "CANCEL_REQUESTED", "CANCELED"], default: "ACTIVE" },
+    status: { type: String, enum: ["PENDING_PAYMENT", "ACTIVE", "CANCEL_REQUESTED", "CANCELED"], default: "PENDING_PAYMENT" },
     refundAmount: { type: Number, default: 0 },
     retainedFee: { type: Number, default: 0 },
     canceledAt: { type: Date },

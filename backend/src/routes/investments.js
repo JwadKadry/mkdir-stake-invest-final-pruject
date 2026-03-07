@@ -82,7 +82,7 @@ router.get("/", async (req, res) => {
     const userId = req.user._id;
     const { propertyId } = req.query;
 
-    const filter = { userId };
+    const filter = { userId, paymentStatus: "paid", status: "ACTIVE" };
     if (propertyId) filter.propertyId = String(propertyId);
 
     const items = await Investment.find(filter).sort({ createdAt: -1 });
@@ -134,7 +134,8 @@ router.get("/summary", async (req, res) => {
       {
         $match: {
           propertyId: String(propertyId),
-          status: { $ne: "CANCELED" }
+          status: "ACTIVE",
+          paymentStatus: "paid",
         }
       },
       {
@@ -208,7 +209,8 @@ router.post("/", async (req, res) => {
       {
         $match: {
           propertyId: String(propertyId),
-          status: { $ne: "CANCELED" }
+          status: "ACTIVE",
+          paymentStatus: "paid",
         }
       },
       {
@@ -273,6 +275,8 @@ router.post("/", async (req, res) => {
       total: totalCharged, // תאימות לאחור
       totalCharged: totalCharged, // מה שהמשתמש שילם בפועל
       paymentMethod: "card", // Default payment method
+      paymentStatus: "pending",
+      status: "PENDING_PAYMENT",
     });
 
     // 6. Return investmentId and propertyId for frontend redirect
@@ -446,7 +450,8 @@ router.patch("/:id/cancel", async (req, res) => {
       {
         $match: {
           propertyId: String(inv.propertyId),
-          status: { $ne: "CANCELED" }
+          status: "ACTIVE",
+          paymentStatus: "paid",
         }
       },
       {
@@ -513,7 +518,8 @@ router.get("/portfolio", async (req, res) => {
       {
         $match: {
           userId: userIdMatch,
-          status: { $ne: "CANCELED" },
+          status: "ACTIVE",
+          paymentStatus: "paid",
           propertyId: { $nin: ["undefined", null, undefined] }
         }
       },
@@ -559,7 +565,8 @@ router.get("/portfolio", async (req, res) => {
       {
         $match: {
           propertyId: { $in: propertyIds },
-          status: { $ne: "CANCELED" }
+          status: "ACTIVE",
+          paymentStatus: "paid",
         }
       },
       {
@@ -586,7 +593,8 @@ router.get("/portfolio", async (req, res) => {
     // 4. Get total investment count for summary
     const totalInvestmentsCount = await Investment.countDocuments({
       userId: userIdMatch,
-      status: { $ne: "CANCELED" }
+      status: "ACTIVE",
+      paymentStatus: "paid",
     });
 
     // 5. Combine data and compute fundedPercent and remaining, normalize snapshots
@@ -687,7 +695,8 @@ router.get("/recent", async (req, res) => {
 
     const investments = await Investment.find({ 
       userId: userIdMatch,
-      status: { $ne: "CANCELED" }
+      status: "ACTIVE",
+      paymentStatus: "paid",
     })
       .sort({ createdAt: -1 })
       .limit(10)

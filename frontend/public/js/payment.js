@@ -130,6 +130,9 @@ document.getElementById("backBtn")?.addEventListener("click", (e) => {
         const capture = await capturePayPalOrder(data.orderID, investmentId);
         window.location.href = `/contract.html?contractId=${capture.contractId}`;
       },
+      onCancel() {
+        console.log("PayPal payment cancelled by user");
+      },
       onError(err) {
         console.error("PayPal button error:", err);
         alert("אירעה שגיאה בתשלום דרך PayPal.");
