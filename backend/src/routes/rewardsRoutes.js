@@ -7,7 +7,7 @@ const router = express.Router();
 // הגדרות פשוטות (אפשר להעביר ל-.env בהמשך)
 const PLUS_THRESHOLD_ILS = 10000;       // להגיע ל-Plus אחרי השקעה של 10,000₪ ב-12 חודשים
 const CASHBACK_RATE = 0.01;             // 1% Cashback (דמו)
-const DEFAULT_BASE_URL = "http://localhost:5000";
+const DEFAULT_BASE_URL = process.env.FRONTEND_BASE_URL || "http://localhost:5000";
 
 function startOfLast12Months() {
   const d = new Date();

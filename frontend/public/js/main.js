@@ -34,7 +34,8 @@ function applyTabFilter(list) {
 // ========================================
 // Central API Fetch Function
 // ========================================
-const API_BASE = "http://localhost:5000";
+//const API_BASE = "http://localhost:5000";
+  const API_BASE = window.location.origin;
 
 async function apiFetch(url, options = {}) {
   const res = await fetch(url.startsWith("http") ? url : `${API_BASE}${url}`, {
