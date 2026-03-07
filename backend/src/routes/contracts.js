@@ -48,7 +48,9 @@ router.get("/:id", async (req, res) => {
         ownershipPercent,
         status: contract.status,
         signedAt: contract.signedAt,
+        signedDate: contract.signedDate,
         signerName: contract.signerName,
+        signatureDataUrl: contract.signatureDataUrl || null,
       },
     });
   } catch (err) {

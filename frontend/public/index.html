@@ -6,7 +6,7 @@
   <title>Stake • משקיעים בנדל״ן – ביחד</title>
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
-<body>
+<body data-page="home">
 
   <div class="app-shell">
     <!-- Sidebar -->
@@ -185,6 +185,30 @@
     <p class="footer-copy">© 2026 Stake Real Estate. כל הזכויות שמורות.</p>
   </footer>
 
+  <div class="ai-chat-widget">
+    <button id="aiChatToggle" class="ai-chat-toggle">AI</button>
+
+    <div id="aiChatBox" class="ai-chat-box">
+      <div class="ai-chat-header">Stake AI Assistant</div>
+
+      <div id="aiChatMessages" class="ai-chat-messages">
+        <div class="ai-msg bot">
+          שלום, אני העוזר של Stake. אפשר לשאול אותי על השקעה, חוזים, תשלום, תיק השקעות ו-rewards.
+        </div>
+      </div>
+
+      <form id="aiChatForm" class="ai-chat-form">
+        <input
+          id="aiChatInput"
+          type="text"
+          placeholder="כתוב שאלה..."
+          autocomplete="off"
+        />
+        <button type="submit">שלח</button>
+      </form>
+    </div>
+  </div>
+
   <script type="module">
     import { updateAuthNav, logout } from "/js/auth-ui.js";
 
@@ -260,5 +284,6 @@
   
   <!-- Main App Script (must load after cities-autocomplete) -->
   <script type="module" src="./js/main.js"></script>
+  <script type="module" src="./js/ai-chat.js"></script>
 </body>
 </html>

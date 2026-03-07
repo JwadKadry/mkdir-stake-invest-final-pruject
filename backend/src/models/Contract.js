@@ -13,9 +13,11 @@ const ContractSchema = new mongoose.Schema(
     status: { type: String, enum: ["DRAFT", "SIGNED"], default: "DRAFT" },
 
     signedAt: { type: Date },
+    signedDate: { type: Date, default: null },
     signerName: { type: String },
     signerIp: { type: String },
     signerUserAgent: { type: String },
+    signatureDataUrl: { type: String, default: null },
 
     pdfPath: { type: String, default: null },
     pdfSha256: { type: String, default: null },
