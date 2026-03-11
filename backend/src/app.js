@@ -112,9 +112,9 @@ app.use("/api/payments", paymentRoutes);
 // Errors
 app.use(errorHandler);
 
-// Catch-all for frontend pages (but NOT /api)
+// Catch-all for frontend pages (but NOT /api or static files)
 const INDEX_HTML_PATH = path.join(__dirname, "../../frontend/public/index.html");
-app.get(/^(?!\/api).*/, (req, res) => {
+app.get(/^(?!\/api)(?!.*\.[^/]+$).*/, (req, res) => {
   res.sendFile(INDEX_HTML_PATH);
 });
 
