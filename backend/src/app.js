@@ -97,6 +97,10 @@ app.get("/sitemap.xml", (req, res) => {
   res.sendFile(path.join(publicDir, "sitemap.xml"));
 });
 
+app.get("/google4320a5926c4ff38.html", (req, res) => {
+  res.sendFile(path.join(publicDir, "google4320a5926c4ff38.html"));
+});
+
 // Health check
 app.get("/health", (req, res) => {
   res.json({ status: "OK", message: "Server is running" });
