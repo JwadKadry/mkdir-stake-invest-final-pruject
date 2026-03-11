@@ -46,19 +46,32 @@ router.post("/:contractId/sign", async (req, res) => {
     const user = await User.findById(contract.userId).lean();
     const property = await Property.findById(contract.propertyId).lean();
     if (!property) {
-      return res.status(500).json({ error: "Property not found for contract" });
+      await contract.save();
+      return res.json({
+        success: true,
+        contractId: contract._id,
+        signedDate: contract.signedDate,
+        propertyId: String(contract.propertyId),
+        pdfGenerated: false,
+        warning: "Property not found for PDF generation",
+      });
     }
 
-    const outDir = path.resolve(__dirname, "../../uploads/contracts");
-    const { filePath, sha256 } = await saveContractPdf({
-      contract,
-      user,
-      property,
-      outDir,
-    });
+    try {
+      const outDir = path.resolve(__dirname, "../../uploads/contracts");
+      const { filePath, sha256 } = await saveContractPdf({
+        contract,
+        user,
+        property,
+        outDir,
+      });
 
-    contract.pdfPath = filePath;
-    contract.pdfSha256 = sha256;
+      contract.pdfPath = filePath;
+      contract.pdfSha256 = sha256;
+    } catch (pdfErr) {
+      console.error("PDF generation error:", pdfErr);
+    }
+
     await contract.save();
 
     return res.json({
@@ -66,6 +79,7 @@ router.post("/:contractId/sign", async (req, res) => {
       contractId: contract._id,
       signedDate: contract.signedDate,
       propertyId: String(contract.propertyId),
+      pdfGenerated: Boolean(contract.pdfPath),
     });
   } catch (err) {
     console.error("Contract sign error:", err);
