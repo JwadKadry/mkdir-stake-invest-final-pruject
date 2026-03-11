@@ -137,22 +137,24 @@ async function loadContract() {
     if (data.status === "SIGNED") {
       const signBox = el("signBox");
       const signStatus = el("signStatus");
+
       if (signBox) signBox.style.display = "none";
       if (signStatus) {
         signStatus.textContent = "החוזה כבר נחתם";
         signStatus.style.display = "block";
       }
+
       if (saveBtn) saveBtn.disabled = true;
       if (clearBtn) clearBtn.disabled = true;
-      setMessage("החוזה כבר נחתם.", false);
-    }
 
-    if (data.status === "SIGNED") {
       hideSignatureSectionAfterSuccess();
+
       const signedText = data.signedDate
         ? `החוזה כבר נחתם בתאריך ${new Date(data.signedDate).toLocaleString("he-IL")}`
         : "החוזה כבר נחתם בהצלחה.";
+
       showSignedBanner(signedText);
+      setMessage("החוזה כבר נחתם.", false);
     }
 
     hideError();
@@ -317,6 +319,8 @@ el("signBtn")?.addEventListener("click", async () => {
     } else {
       showError("החוזה נחתם, אבל יצירת ה-PDF נכשלה זמנית. נסה שוב להוריד בעוד רגע.");
       setMessage("החוזה נחתם בהצלחה. אפשר לנסות להוריד שוב מהכפתור הירוק.", false);
+
+      if (signBtn) signBtn.disabled = false;
     }
   } catch (err) {
     console.error("Sign error:", err);
