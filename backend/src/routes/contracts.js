@@ -12,6 +12,59 @@ const router = express.Router();
 // All routes require auth
 router.use(requireAuth);
 
+router.post("/debug/create-test-contract", async (req, res) => {
+  try {
+    if (process.env.NODE_ENV === "production") {
+      return res.status(404).json({ status: "ERROR", message: "Not found" });
+    }
+
+    const userId = req.user?._id || req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ status: "ERROR", message: "Unauthorized" });
+    }
+
+    const { propertyId, amount = 1 } = req.body || {};
+
+    if (!propertyId) {
+      return res.status(400).json({ status: "ERROR", message: "propertyId is required" });
+    }
+
+    const property = await Property.findById(propertyId);
+    if (!property) {
+      return res.status(404).json({ status: "ERROR", message: "Property not found" });
+    }
+
+    const propertyValue = Number(property.price || 0);
+    const safeAmount = Number(amount || 1);
+    const ownershipPercent =
+      propertyValue > 0 ? safeAmount / propertyValue : 0;
+
+    const contract = await Contract.create({
+      userId,
+      propertyId: property._id,
+      investmentId: null,
+      propertyTitle: `${property.type || "Property"} • ${property.city || ""}`.trim(),
+      propertyCity: property.city || "",
+      propertyImageUrl: Array.isArray(property.images) ? property.images[0] : property.image || "",
+      amount: safeAmount,
+      propertyValue,
+      ownershipPercent,
+      status: "DRAFT",
+      signedDate: null,
+      signatureDataUrl: null,
+    });
+
+    return res.json({
+      status: "OK",
+      contractId: String(contract._id),
+      url: `/contract.html?contractId=${contract._id}`,
+    });
+  } catch (err) {
+    console.error("[debugCreateTestContract] Error:", err);
+    return res.status(500).json({ status: "ERROR", message: "Server error" });
+  }
+});
+
 // GET /api/contracts/:id
 router.get("/:id", async (req, res) => {
   try {
