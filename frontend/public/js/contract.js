@@ -147,7 +147,7 @@ async function loadContract() {
       setMessage("החוזה כבר נחתם.", false);
     }
 
-    if (data.signatureDataUrl || data.signedDate) {
+    if (data.status === "SIGNED") {
       hideSignatureSectionAfterSuccess();
       const signedText = data.signedDate
         ? `החוזה כבר נחתם בתאריך ${new Date(data.signedDate).toLocaleString("he-IL")}`
@@ -239,49 +239,89 @@ saveBtn?.addEventListener("click", async () => {
 
 el("signBtn")?.addEventListener("click", async () => {
   const name = el("signerName")?.value?.trim();
+  const agreed = el("agreeCheck")?.checked;
+
   if (!name) {
     showError("יש להזין שם מלא");
     return;
   }
 
+  if (!agreed) {
+    showError("יש לאשר את תנאי ההשקעה");
+    return;
+  }
+
+  if (!contractId) {
+    showError("שגיאה: מזהה חוזה חסר");
+    return;
+  }
+
+  const signBtn = el("signBtn");
+  const signBox = el("signBox");
+  const signStatus = el("signStatus");
+
   try {
+    hideError();
+    setMessage("");
+    if (signBtn) signBtn.disabled = true;
+
+    const payload = { name };
+
+    if (signaturePad && !signaturePad.isEmpty()) {
+      payload.signatureDataUrl = signaturePad.toDataURL("image/png");
+    }
+
     const res = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/sign`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name }),
+      body: JSON.stringify(payload),
     });
 
     const data = await res.json().catch(() => ({}));
+
     if (!res.ok) {
       throw new Error(data?.message || "שגיאה בחתימה");
     }
 
-    const signBox = el("signBox");
-    const signStatus = el("signStatus");
+    currentContract = {
+      ...(currentContract || {}),
+      status: "SIGNED",
+      signerName: name,
+      signedDate: new Date().toISOString(),
+      signatureDataUrl: payload.signatureDataUrl || currentContract?.signatureDataUrl || null,
+    };
+
     if (signBox) signBox.style.display = "none";
     if (signStatus) {
       signStatus.textContent = "החתימה נשמרה בהצלחה";
       signStatus.style.display = "block";
     }
 
+    hideSignatureSectionAfterSuccess();
+    showSignedBanner(
+      `החוזה נחתם בהצלחה בתאריך ${new Date().toLocaleString("he-IL")}`
+    );
+    setMessage("החוזה נחתם בהצלחה.", false);
+
     const targetPropertyId = data?.propertyId || currentContract?.propertyId;
-    if (contractId) {
-      if (data?.pdfReady) {
-        window.open(`/api/contracts/${encodeURIComponent(contractId)}/download`, "_blank");
+
+    if (data?.pdfReady) {
+      window.open(`/api/contracts/${encodeURIComponent(contractId)}/download`, "_blank");
+
+      if (targetPropertyId) {
+        setTimeout(() => {
+          window.location.href = `/property.html?id=${encodeURIComponent(targetPropertyId)}`;
+        }, 1200);
       }
-      if (!data?.pdfReady) {
-        showError("החוזה נחתם, אבל יצירת ה-PDF נכשלה זמנית. נסה שוב להוריד בעוד רגע.");
-      }
-    }
-    if (targetPropertyId) {
-      setTimeout(() => {
-        window.location.href = `/property.html?id=${encodeURIComponent(targetPropertyId)}`;
-      }, 800);
+    } else {
+      showError("החוזה נחתם, אבל יצירת ה-PDF נכשלה זמנית. נסה שוב להוריד בעוד רגע.");
+      setMessage("החוזה נחתם בהצלחה. אפשר לנסות להוריד שוב מהכפתור הירוק.", false);
     }
   } catch (err) {
     console.error("Sign error:", err);
     showError(err.message || "שגיאה בחתימה");
+    if (signBtn) signBtn.disabled = false;
   }
 });
 
