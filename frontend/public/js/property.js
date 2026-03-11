@@ -61,6 +61,7 @@ async function loadPropertyFromApi() {
 
 // טעינת הנכס מיד כשהדף נטען
 let p = null;
+let cachedInvs = [];
 loadPropertyFromApi().then((property) => {
   if (property) {
     p = property;
@@ -116,7 +117,7 @@ if (!p) {
 const demoPropertyValue = Math.max(Number(p?.totalValue || p?.targetAmount || 0), 2_000_000);
 const unitPrice = 50;          // יחידת דמו = ₪50
 const feeRate = 0.01;          // 1% עמלה
-const MIN_INVEST = Number(process.env.MIN_INVEST || 1);       // ✅ מינימום השקעה חדש: 2000₪
+const MIN_INVEST = 1;     // ✅ מינימום השקעה חדש: 2000₪
 const STEP = 1;                // ✅ אין כפולות יותר
 
 function fmtILS(n) {
@@ -353,7 +354,7 @@ confirmBtn?.addEventListener("click", async () => {
 
 // ===== Investments Table =====
 
-let cachedInvs = [];
+
 
 async function loadInvestmentsForProperty(propertyId) {
   const qs = new URLSearchParams({ propertyId: String(propertyId) });
