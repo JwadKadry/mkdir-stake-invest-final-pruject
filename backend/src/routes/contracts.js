@@ -4,6 +4,7 @@ const User = require("../models/User");
 const Property = require("../models/Property");
 const requireAuth = require("../middlewares/requireAuth");
 const { saveContractPdf } = require("../utils/contractPdfPuppeteer");
+const fs = require("fs");
 const path = require("path");
 
 const router = express.Router();
@@ -175,7 +176,23 @@ router.get("/:id/download", async (req, res) => {
       "Content-Disposition",
       `attachment; filename="contract_${contract._id}.pdf"`
     );
-    return res.sendFile(path.resolve(contract.pdfPath));
+    console.log("[download] contract._id =", String(contract._id));
+    console.log("[download] contract.pdfPath =", contract.pdfPath);
+
+    const resolvedPath = path.resolve(contract.pdfPath);
+    console.log("[download] resolvedPath =", resolvedPath);
+    console.log("[download] exists =", fs.existsSync(resolvedPath));
+
+    if (!fs.existsSync(resolvedPath)) {
+      return res.status(500).json({
+        status: "ERROR",
+        message: "PDF file missing on server",
+        pdfPath: contract.pdfPath,
+        resolvedPath,
+      });
+    }
+
+    return res.sendFile(resolvedPath);
   } catch (err) {
     console.error("[downloadContract] Error:", err);
     return res.status(500).json({ status: "ERROR", message: "Server error" });
