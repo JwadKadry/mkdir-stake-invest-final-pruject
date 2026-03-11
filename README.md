@@ -1,93 +1,146 @@
 # Stake Invest – Investment Platform
 
+# 🏠 Stake Invest – Real Estate Investment Platform
+
 ## 📌 Overview
-Stake Invest is a full-stack web application developed as a final academic project.
-The system simulates a real estate investment platform, allowing users to explore,
-filter, and analyze investment opportunities based on multiple criteria.
+Stake Invest is a full-stack web application developed as a final academic project.  
+The platform simulates a real estate investment ecosystem where users can browse properties, search and filter opportunities, invest online, complete payments, sign contracts digitally, and track their investment portfolio.
+
+---
+
+## 🌐 Live Demo
+🔗 Website: https://stake-invest-final-pruject.onrender.com
+
+### 📱 Open on Mobile
+Scan the QR code below to open the website directly on your phone:
+
+![Stake QR](./docs/stake_qr.png)
+
+---
+
+## ✨ Main Features
+- 🔍 Browse and search real estate investment opportunities
+- 🏘️ Filter properties by search fields
+- 👤 User registration and login
+- ❤️ Favorites system
+- 💸 Investment checkout flow
+- 💳 Card payment integration
+- 🅿️ PayPal payment integration
+- 🤖 AI assistant integrated into the website
+- 📝 Digital contract generation
+- ✍️ Digital signature flow
+- 📊 Portfolio tracking for completed investments
+- 🎁 Rewards page
+- ☁️ Public deployment on Render
+- 📄 SEO support with `robots.txt` and `sitemap.xml`
+- 📲 PWA manifest and app icons
+
+---
 
 ## 🧱 Project Structure
-
+```text
 root/
-│── backend/        # Node.js + Express + MongoDB (Mongoose)
-│── frontend/       # HTML, CSS, Vanilla JavaScript
+│── backend/                 # Node.js + Express + MongoDB
+│── frontend/                # HTML, CSS, Vanilla JavaScript
+│── docs/                    # Project assets (QR, screenshots, etc.)
 │── README.md
 │── ARCHITECTURE.md
 │── PROJECT_STRUCTURE.md
 │── QUICKSTART.md
 │── package.json
 
+⚙️ Technologies
+🖥️ Backend
 
-## ⚙️ Technologies
-### Backend
-- Node.js
-- Express.js
-- MongoDB Atlas (for users and investments only)
-- Mongoose
-- ATTOM API (for property data)
-- Pexels API (for property images)
+Node.js
 
-### Frontend
-- HTML5
-- CSS3
-- JavaScript (Vanilla)
-- Fetch API
+Express.js
 
-## 🚀 Current Status
-- ✅ Backend connected to MongoDB (users and investments only)
-- ✅ Properties API integrated with ATTOM
-- ✅ Image integration with Pexels API
-- ✅ Frontend base structure initialized
-- ✅ Property search by address (address1 + address2)
+MongoDB Atlas
 
-## 📦 Versioning
-This project is developed incrementally.
-Each major milestone is tracked as a Git version (tag).
+Mongoose
 
-- v0.1 – Initial project structure and base integration
-- v0.2 – ATTOM API integration with Pexels images
+Nodemailer
 
-## 🔑 Environment Variables
+PayPal API
 
-Create a `.env` file in the `backend/` directory with:
+OpenAI API
 
-```env
-MONGO_URI=your_mongodb_connection_string
-ATTOM_BASE_URL=https://api.gateway.attomdata.com/propertyapi/v1.0.0
-ATTOM_API_KEY=your_attom_api_key
-PEXELS_API_KEY=your_pexels_api_key
-```
+🎨 Frontend
 
-**Note:** The server will log warnings if API keys are missing, but will continue to run (images may be null without Pexels key).
+HTML5
 
-## 📄 Documentation
-- `ARCHITECTURE.md` – System architecture
-- `PROJECT_STRUCTURE.md` – Folder responsibilities
-- `QUICKSTART.md` – Setup and run instructions
+CSS3
 
-## 🧪 Testing
+Vanilla JavaScript
 
-### Test ATTOM API (PowerShell)
+Fetch API
 
-Test property detail endpoint:
+☁️ Deployment
 
-```powershell
-$headers = @{
-    "accept" = "application/json"
-    "apikey" = "YOUR_ATTOM_API_KEY"
-}
-$uri = "https://api.gateway.attomdata.com/propertyapi/v1.0.0/property/detail?address1=4529%20Winona%20Court&address2=Denver,%20CO"
-Invoke-RestMethod -Uri $uri -Method Get -Headers $headers
-```
+Render
 
-### Test Backend API (curl)
+🚀 Current Status
 
-Test the backend endpoint:
+✅ Backend connected to MongoDB Atlas
 
-```bash
-curl -X GET "http://localhost:3000/api/properties?address1=4529%20Winona%20Court&address2=Denver,%20CO" \
-  -H "accept: application/json"
-```
+✅ Public website deployed on Render
 
-## 👤 Author
-Jawad Kadry  
+✅ Property listing and search flow working
+
+✅ User authentication flow implemented
+
+✅ Favorites flow implemented
+
+✅ Investment flow implemented
+
+✅ PayPal checkout working
+
+✅ Card payment flow working
+
+✅ AI assistant integrated
+
+✅ Digital contract signature implemented
+
+✅ Portfolio updates only after successful payment
+
+✅ robots.txt and sitemap.xml added
+
+✅ PWA manifest and icons added
+
+📄 SEO and Access
+
+The project includes:
+
+robots.txt
+
+sitemap.xml
+
+manifest.json
+
+PWA icons
+
+Apple touch icon
+
+📚 Documentation
+
+ARCHITECTURE.md – System architecture
+
+PROJECT_STRUCTURE.md – Folder responsibilities
+
+QUICKSTART.md – Setup and run instructions
+
+🧪 Notes
+
+PayPal is currently configured in sandbox mode for testing
+
+Small investment amounts can be used for payment testing
+
+Portfolio entries appear only after successful payment capture
+
+The Render free tier may take a few seconds to wake up after inactivity
+
+👨‍💻 Author
+
+Jawad Kadry
 Final Project – Full Stack Development
