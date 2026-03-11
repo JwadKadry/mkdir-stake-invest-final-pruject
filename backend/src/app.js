@@ -20,6 +20,7 @@ const paymentRoutes = require("./routes/payments");
 const errorHandler = require("./middlewares/errorHandler");
 
 const app = express();
+const publicDir = path.resolve(__dirname, "../../frontend/public");
 
 // ✅ CORS configuration for cross-origin requests with credentials
 const allowedOrigins = [
@@ -80,7 +81,21 @@ app.use(session({
 }));
 
 // Static frontend
-app.use(express.static(path.join(__dirname, "../../frontend/public")));
+app.use(express.static(publicDir));
+app.use("/images", express.static(path.join(publicDir, "images")));
+
+// PWA/SEO files
+app.get("/manifest.json", (req, res) => {
+  res.sendFile(path.join(publicDir, "manifest.json"));
+});
+
+app.get("/robots.txt", (req, res) => {
+  res.sendFile(path.join(publicDir, "robots.txt"));
+});
+
+app.get("/sitemap.xml", (req, res) => {
+  res.sendFile(path.join(publicDir, "sitemap.xml"));
+});
 
 // Health check
 app.get("/health", (req, res) => {
@@ -109,13 +124,12 @@ app.use("/api/rewards", rewardsRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/payments", paymentRoutes);
 
+// Catch-all for frontend pages (but NOT /api or static asset requests)
+app.get(/^\/(?!api\/|.*\.(?:js|css|png|jpg|jpeg|svg|ico|txt|xml|json|webmanifest)$).*/, (req, res) => {
+  res.sendFile(path.join(publicDir, "index.html"));
+});
+
 // Errors
 app.use(errorHandler);
-
-// Catch-all for frontend pages (but NOT /api or static files)
-const INDEX_HTML_PATH = path.join(__dirname, "../../frontend/public/index.html");
-app.get(/^(?!\/api)(?!.*\.[^/]+$).*/, (req, res) => {
-  res.sendFile(INDEX_HTML_PATH);
-});
 
 module.exports = app;
