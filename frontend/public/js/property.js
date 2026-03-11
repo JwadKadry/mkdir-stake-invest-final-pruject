@@ -116,7 +116,7 @@ if (!p) {
 const demoPropertyValue = Math.max(Number(p?.totalValue || p?.targetAmount || 0), 2_000_000);
 const unitPrice = 50;          // יחידת דמו = ₪50
 const feeRate = 0.01;          // 1% עמלה
-const MIN_INVEST = 1;//2000;       // ✅ מינימום השקעה חדש: 2000₪
+const MIN_INVEST = Number(process.env.MIN_INVEST || 1);       // ✅ מינימום השקעה חדש: 2000₪
 const STEP = 1;                // ✅ אין כפולות יותר
 
 function fmtILS(n) {
@@ -250,8 +250,8 @@ investBtn?.addEventListener("click", async () => {
   // ✅ No frontend auth check - server decides (will return 401 if not logged in)
   
   // default value
-  if (investAmount) investAmount.value = "2000";
-  if (investRange) investRange.value = "2000";
+  if (investAmount) investAmount.value = String(MIN_INVEST);
+  if (investRange) investRange.value = String(MIN_INVEST);
   recalc();
 
   dialog.showModal();

@@ -191,7 +191,7 @@ router.post("/", async (req, res) => {
     console.log("property found:", property);
 
     // ✅ Minimum investment validation
-    const MIN_INVEST = 2000;
+    const MIN_INVEST = Number(process.env.MIN_INVEST || 1);
     if (amt < MIN_INVEST) {
       return res.status(400).json({ status: "ERROR", message: `Minimum investment is ${MIN_INVEST}` });
     }

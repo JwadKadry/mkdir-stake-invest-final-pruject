@@ -263,7 +263,7 @@ export async function renderResults(properties) {
       // Minimum investment label
       const minInvest = document.createElement("div");
       minInvest.className = "card-min-invest";
-      minInvest.textContent = "השקעה מינימלית: ₪1,000";
+      minInvest.textContent = "השקעה מינימלית: ₪2,000";
 
       // footer
       const footer = document.createElement("div");
