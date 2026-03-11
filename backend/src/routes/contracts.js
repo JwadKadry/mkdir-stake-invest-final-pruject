@@ -14,7 +14,10 @@ router.use(requireAuth);
 
 router.post("/debug/create-test-contract", async (req, res) => {
   try {
-    if (process.env.NODE_ENV === "production") {
+    if (
+      process.env.NODE_ENV === "production" &&
+      process.env.ALLOW_DEBUG_CONTRACTS !== "true"
+    ) {
       return res.status(404).json({ status: "ERROR", message: "Not found" });
     }
 
