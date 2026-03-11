@@ -267,7 +267,12 @@ el("signBtn")?.addEventListener("click", async () => {
 
     const targetPropertyId = data?.propertyId || currentContract?.propertyId;
     if (contractId) {
-      window.open(`/api/contracts/${encodeURIComponent(contractId)}/download`, "_blank");
+      if (data?.pdfReady) {
+        window.open(`/api/contracts/${encodeURIComponent(contractId)}/download`, "_blank");
+      }
+      if (!data?.pdfReady) {
+        showError("החוזה נחתם, אבל יצירת ה-PDF נכשלה זמנית. נסה שוב להוריד בעוד רגע.");
+      }
     }
     if (targetPropertyId) {
       setTimeout(() => {

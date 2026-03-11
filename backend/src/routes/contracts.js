@@ -62,7 +62,7 @@ router.get("/:id", async (req, res) => {
 // POST /api/contracts/:id/sign
 router.post("/:id/sign", async (req, res) => {
   try {
-    const { name } = req.body || {};
+    const { name, signatureDataUrl } = req.body || {};
     const userId = req.user?._id || req.user?.id;
     if (!userId) {
       return res.status(401).json({ status: "ERROR", message: "Unauthorized" });
@@ -77,33 +77,55 @@ router.post("/:id/sign", async (req, res) => {
       return res.status(400).json({ status: "ERROR", message: "Signer name is required" });
     }
 
-    if (contract.status !== "SIGNED") {
-      contract.status = "SIGNED";
-      contract.signedAt = new Date();
-    }
+    // 1) קודם שומרים חתימה למסד
+    contract.status = "SIGNED";
+    contract.signedAt = new Date();
+    contract.signedDate = new Date();
     contract.signerName = String(name).trim();
     contract.signerIp = req.ip;
     contract.signerUserAgent = req.headers["user-agent"];
-
-    const user = await User.findById(contract.userId).lean();
-    const property = await Property.findById(contract.propertyId).lean();
-    if (!property) {
-      return res.status(500).json({ status: "ERROR", message: "Property not found for contract" });
+    if (signatureDataUrl) {
+      contract.signatureDataUrl = signatureDataUrl;
     }
 
-    const outDir = path.resolve(__dirname, "../../uploads/contracts");
-    const { filePath, sha256 } = await saveContractPdf({
-      contract,
-      user,
-      property,
-      outDir,
-    });
-
-    contract.pdfPath = filePath;
-    contract.pdfSha256 = sha256;
     await contract.save();
 
-    return res.json({ status: "OK", propertyId: String(contract.propertyId) });
+    // 2) אחר כך מנסים ליצור PDF
+    let pdfReady = false;
+
+    try {
+      const user = await User.findById(contract.userId).lean();
+      const property = await Property.findById(contract.propertyId).lean();
+
+      if (!property) {
+        throw new Error("Property not found for contract");
+      }
+
+      const outDir = path.resolve(__dirname, "../../uploads/contracts");
+      const { filePath, sha256 } = await saveContractPdf({
+        contract,
+        user,
+        property,
+        outDir,
+      });
+
+      contract.pdfPath = filePath;
+      contract.pdfSha256 = sha256;
+      await contract.save();
+      pdfReady = true;
+    } catch (pdfErr) {
+      console.error("[signContract][pdf] Error:", pdfErr);
+      // לא מפילים את כל החתימה בגלל PDF
+    }
+
+    return res.json({
+      status: "OK",
+      propertyId: String(contract.propertyId),
+      pdfReady,
+      message: pdfReady
+        ? "Contract signed successfully"
+        : "Contract signed, but PDF generation failed",
+    });
   } catch (err) {
     console.error("[signContract] Error:", err);
     return res.status(500).json({ status: "ERROR", message: "Server error" });
@@ -118,13 +140,34 @@ router.get("/:id/download", async (req, res) => {
       return res.status(401).json({ status: "ERROR", message: "Unauthorized" });
     }
 
-    const contract = await Contract.findOne({ _id: req.params.id, userId }).lean();
+    const contract = await Contract.findOne({ _id: req.params.id, userId });
     if (!contract) {
       return res.status(404).json({ status: "ERROR", message: "Contract not found" });
     }
 
-    if (contract.status !== "SIGNED" || !contract.pdfPath) {
+    if (contract.status !== "SIGNED") {
       return res.status(400).json({ status: "ERROR", message: "Contract not signed yet" });
+    }
+
+    if (!contract.pdfPath) {
+      const user = await User.findById(contract.userId).lean();
+      const property = await Property.findById(contract.propertyId).lean();
+
+      if (!property) {
+        return res.status(500).json({ status: "ERROR", message: "Property not found for contract" });
+      }
+
+      const outDir = path.resolve(__dirname, "../../uploads/contracts");
+      const { filePath, sha256 } = await saveContractPdf({
+        contract,
+        user,
+        property,
+        outDir,
+      });
+
+      contract.pdfPath = filePath;
+      contract.pdfSha256 = sha256;
+      await contract.save();
     }
 
     res.setHeader("Content-Type", "application/pdf");
