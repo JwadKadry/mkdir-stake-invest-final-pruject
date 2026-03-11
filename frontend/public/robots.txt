@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://stake-invest-final-pruject.onrender.com/sitemap.xml
