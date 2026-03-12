@@ -134,20 +134,20 @@ router.post("/:id/sign", async (req, res) => {
       return res.status(400).json({ status: "ERROR", message: "Signer name is required" });
     }
 
-    // 1) קודם שומרים חתימה למסד
+    if (!signatureDataUrl) {
+      return res.status(400).json({ status: "ERROR", message: "Signature is required" });
+    }
+
     contract.status = "SIGNED";
     contract.signedAt = new Date();
     contract.signedDate = new Date();
     contract.signerName = String(name).trim();
     contract.signerIp = req.ip;
     contract.signerUserAgent = req.headers["user-agent"];
-    if (signatureDataUrl) {
-      contract.signatureDataUrl = signatureDataUrl;
-    }
+    contract.signatureDataUrl = signatureDataUrl;
 
     await contract.save();
 
-    // 2) אחר כך מנסים ליצור PDF
     let pdfReady = false;
 
     try {
@@ -177,6 +177,7 @@ router.post("/:id/sign", async (req, res) => {
 
     return res.json({
       status: "OK",
+      contractId: String(contract._id),
       propertyId: String(contract.propertyId),
       pdfReady,
       message: pdfReady

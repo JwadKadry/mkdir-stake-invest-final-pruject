@@ -14,7 +14,6 @@ const citiesRoutes = require("./routes/citiesRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const rewardsRoutes = require("./routes/rewardsRoutes");
 const contractsRoutes = require("./routes/contracts");
-const contractSignatureRoutes = require("./routes/contractSignatures");
 const aiRoutes = require("./routes/ai");
 const paymentRoutes = require("./routes/payments");
 const errorHandler = require("./middlewares/errorHandler");
@@ -119,7 +118,6 @@ app.get("/db-status", (req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/properties", propertyRoutes);
 app.use("/api/investments", investmentRoutes);
-app.use("/api/contracts", contractSignatureRoutes);
 app.use("/api/contracts", contractsRoutes);
 app.use("/api/favorites", favoritesRoutes);
 app.use("/api/cities", citiesRoutes);

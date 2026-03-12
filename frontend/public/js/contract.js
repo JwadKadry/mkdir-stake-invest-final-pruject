@@ -27,6 +27,11 @@ const saveBtn = document.getElementById("saveSignatureBtn");
 const messageEl = document.getElementById("contractMessage");
 const signSection = document.querySelector(".contract-sign-section");
 
+if (saveBtn) {
+  saveBtn.style.display = "none";
+  saveBtn.disabled = true;
+}
+
 function setMessage(text, isError = true) {
   if (!messageEl) return;
   messageEl.textContent = text;
@@ -71,6 +76,7 @@ function initSignaturePad() {
     maxWidth: 2.5,
     penColor: "#111827",
   });
+  signaturePad.addEventListener("endStroke", updateSignButtonState);
 
   window.addEventListener("resize", () => {
     const hadSignature = signaturePad && !signaturePad.isEmpty();
@@ -82,14 +88,16 @@ function initSignaturePad() {
     if (oldData) {
       signaturePad.fromData(oldData);
     }
+    updateSignButtonState();
   });
 }
 
 function updateSignButtonState() {
   const name = el("signerName")?.value?.trim();
   const agreed = el("agreeCheck")?.checked;
+  const hasSignature = signaturePad && !signaturePad.isEmpty();
   const btn = el("signBtn");
-  if (btn) btn.disabled = !(name && agreed);
+  if (btn) btn.disabled = !(name && agreed && hasSignature);
 }
 
 function setContractText({ name, amount, ownershipPercent, propertyValue }) {
@@ -137,6 +145,7 @@ async function loadContract() {
     if (data.status === "SIGNED") {
       const signBox = el("signBox");
       const signStatus = el("signStatus");
+      const signBtn = el("signBtn");
 
       if (signBox) signBox.style.display = "none";
       if (signStatus) {
@@ -144,6 +153,7 @@ async function loadContract() {
         signStatus.style.display = "block";
       }
 
+      if (signBtn) signBtn.disabled = true;
       if (saveBtn) saveBtn.disabled = true;
       if (clearBtn) clearBtn.disabled = true;
 
@@ -179,64 +189,7 @@ el("agreeCheck")?.addEventListener("change", updateSignButtonState);
 clearBtn?.addEventListener("click", () => {
   signaturePad?.clear();
   setMessage("");
-});
-
-saveBtn?.addEventListener("click", async () => {
-  let saved = false;
-  try {
-    if (!contractId) {
-      setMessage("חסר contractId");
-      return;
-    }
-
-    if (!signaturePad || signaturePad.isEmpty()) {
-      setMessage("יש לחתום לפני האישור.");
-      return;
-    }
-
-    saveBtn.disabled = true;
-    setMessage("");
-
-    const signatureDataUrl = signaturePad.toDataURL("image/png");
-    const name = el("signerName")?.value?.trim() || "";
-
-    const res = await fetch(`/api/contracts/${contractId}/sign`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      credentials: "include",
-      body: JSON.stringify({ signatureDataUrl, name }),
-    });
-
-    const data = await res.json();
-
-    if (!res.ok) {
-      throw new Error(data.error || "Failed to save signature");
-    }
-
-    const signBox = el("signBox");
-    const signStatus = el("signStatus");
-    if (signBox) signBox.style.display = "none";
-    if (signStatus) {
-      signStatus.textContent = "החתימה נשמרה בהצלחה";
-      signStatus.style.display = "block";
-    }
-
-    saveBtn.disabled = true;
-    if (clearBtn) clearBtn.disabled = true;
-    setMessage("החוזה נחתם בהצלחה.", false);
-    showSignedBanner("החוזה נחתם בהצלחה.");
-    hideSignatureSectionAfterSuccess();
-    saved = true;
-  } catch (err) {
-    console.error("Save signature error:", err);
-    setMessage("אירעה שגיאה בשמירת החתימה.");
-  } finally {
-    if (!saved) {
-      saveBtn.disabled = false;
-    }
-  }
+  updateSignButtonState();
 });
 
 el("signBtn")?.addEventListener("click", async () => {
@@ -258,6 +211,11 @@ el("signBtn")?.addEventListener("click", async () => {
     return;
   }
 
+  if (!signaturePad || signaturePad.isEmpty()) {
+    showError("יש לחתום בתוך תיבת החתימה");
+    return;
+  }
+
   const signBtn = el("signBtn");
   const signBox = el("signBox");
   const signStatus = el("signStatus");
@@ -267,11 +225,10 @@ el("signBtn")?.addEventListener("click", async () => {
     setMessage("");
     if (signBtn) signBtn.disabled = true;
 
-    const payload = { name };
-
-    if (signaturePad && !signaturePad.isEmpty()) {
-      payload.signatureDataUrl = signaturePad.toDataURL("image/png");
-    }
+    const payload = {
+      name,
+      signatureDataUrl: signaturePad.toDataURL("image/png"),
+    };
 
     const res = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/sign`, {
       method: "POST",
@@ -300,6 +257,8 @@ el("signBtn")?.addEventListener("click", async () => {
       signStatus.style.display = "block";
     }
 
+    if (clearBtn) clearBtn.disabled = true;
+    if (signBtn) signBtn.disabled = true;
     hideSignatureSectionAfterSuccess();
     showSignedBanner(
       `החוזה נחתם בהצלחה בתאריך ${new Date().toLocaleString("he-IL")}`
