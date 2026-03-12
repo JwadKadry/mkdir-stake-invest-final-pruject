@@ -165,7 +165,7 @@ router.get("/:id", async (req, res) => {
 // POST /api/contracts/:id/sign
 router.post("/:id/sign", async (req, res) => {
   try {
-    const { name, signatureDataUrl } = req.body || {};
+    const { name, agreed } = req.body || {};
     const userId = req.user?._id || req.user?.id;
     if (!userId) {
       return res.status(401).json({ status: "ERROR", message: "Unauthorized" });
@@ -180,8 +180,8 @@ router.post("/:id/sign", async (req, res) => {
       return res.status(400).json({ status: "ERROR", message: "Signer name is required" });
     }
 
-    if (!signatureDataUrl) {
-      return res.status(400).json({ status: "ERROR", message: "Signature is required" });
+    if (agreed !== true) {
+      return res.status(400).json({ status: "ERROR", message: "Agreement confirmation is required" });
     }
 
     contract.status = "SIGNED";
@@ -190,7 +190,7 @@ router.post("/:id/sign", async (req, res) => {
     contract.signerName = String(name).trim();
     contract.signerIp = req.ip;
     contract.signerUserAgent = req.headers["user-agent"];
-    contract.signatureDataUrl = signatureDataUrl;
+    contract.signatureDataUrl = null;
 
     await contract.save();
 
