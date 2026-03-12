@@ -68,6 +68,52 @@ router.post("/debug/create-test-contract", async (req, res) => {
   }
 });
 
+router.post("/qa/create-contract", async (req, res) => {
+  try {
+    const userId = req.user?._id || req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ status: "ERROR", message: "Unauthorized" });
+    }
+
+    if (!req.user?.isAdmin) {
+      return res.status(403).json({ status: "ERROR", message: "Forbidden" });
+    }
+
+    const { propertyId, amount = 1 } = req.body || {};
+    if (!propertyId) {
+      return res.status(400).json({ status: "ERROR", message: "propertyId is required" });
+    }
+
+    const property = await Property.findById(propertyId);
+    if (!property) {
+      return res.status(404).json({ status: "ERROR", message: "Property not found" });
+    }
+
+    const safeAmount = Number(amount);
+    const propertyValue = Number(property.price || 0);
+
+    const contract = await Contract.create({
+      userId,
+      propertyId: property._id,
+      amount: safeAmount,
+      propertyValue,
+      ownershipPercent: propertyValue > 0 ? safeAmount / propertyValue : 0,
+      status: "DRAFT",
+      signedDate: null,
+      signatureDataUrl: null,
+    });
+
+    return res.json({
+      status: "OK",
+      contractId: String(contract._id),
+      url: `/contract.html?contractId=${contract._id}`,
+    });
+  } catch (err) {
+    console.error("[qaCreateContract] Error:", err);
+    return res.status(500).json({ status: "ERROR", message: "Server error" });
+  }
+});
+
 // GET /api/contracts/:id
 router.get("/:id", async (req, res) => {
   try {
