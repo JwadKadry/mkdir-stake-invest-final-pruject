@@ -69,9 +69,20 @@ function contractHtml({ user, property, contract }) {
 async function buildContractPdfBuffer({ contract, user, property }) {
   const html = contractHtml({ contract, user, property });
 
-  const browser = await puppeteer.launch({
-    args: ["--no-sandbox", "--disable-setuid-sandbox"],
-  });
+  let browser;
+  try {
+    browser = await puppeteer.launch({
+      headless: true,
+      args: [
+        "--no-sandbox",
+        "--disable-setuid-sandbox",
+        "--disable-dev-shm-usage"
+      ],
+    });
+  } catch (err) {
+    console.error("[buildContractPdfBuffer][launch] Failed to launch Puppeteer:", err);
+    throw err;
+  }
 
   try {
     const page = await browser.newPage();
@@ -81,6 +92,9 @@ async function buildContractPdfBuffer({ contract, user, property }) {
       format: "A4",
       printBackground: true,
     });
+  } catch (err) {
+    console.error("[buildContractPdfBuffer][pdf] Failed to render PDF:", err);
+    throw err;
   } finally {
     await browser.close();
   }

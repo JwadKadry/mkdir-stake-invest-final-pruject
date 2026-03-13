@@ -315,8 +315,11 @@ router.get("/:id/download", async (req, res) => {
 
     return res.send(pdfResult.pdfBuffer);
   } catch (err) {
-    console.error("[downloadContract] Error:", err);
-    return res.status(500).json({ status: "ERROR", message: "Server error" });
+    console.error("[downloadContract] Error details:", err);
+    return res.status(500).json({
+      status: "ERROR",
+      message: err?.message || "Server error"
+    });
   }
 });
 
