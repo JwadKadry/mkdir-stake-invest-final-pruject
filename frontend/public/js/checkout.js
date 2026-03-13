@@ -64,6 +64,28 @@ function clampAmountToMax(inputAmount, maxAmount) {
   return Math.min(a, maxAmount);
 }
 
+async function createAdminQaContract(propertyId) {
+  const res = await fetch("/api/contracts/qa/create-contract", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      propertyId,
+      amount: 0
+    }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+
+  if (!res.ok) {
+    throw new Error(data?.message || "Failed to create QA contract");
+  }
+
+  if (data?.url) {
+    window.location.href = data.url;
+  }
+}
+
 function renderCheckoutSummary(data) {
   const { amount: amt, feeRate: rate, maxAmount } = data;
   const f = Math.round(amt * rate);
