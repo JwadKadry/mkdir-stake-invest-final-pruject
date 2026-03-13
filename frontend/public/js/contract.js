@@ -1,6 +1,7 @@
 const params = new URLSearchParams(window.location.search);
 const contractId = params.get("contractId");
 let currentContract = null;
+let signaturePad = null;
 
 const el = (id) => document.getElementById(id);
 const messageEl = document.getElementById("contractMessage");
@@ -167,14 +168,20 @@ el("signBtn")?.addEventListener("click", async () => {
     setMessage("");
     if (signBtn) signBtn.disabled = true;
 
+    const payload = {
+      name,
+      agreed: true,
+    };
+
+    if (signaturePad && !signaturePad.isEmpty()) {
+      payload.signatureDataUrl = signaturePad.toDataURL("image/png");
+    }
+
     const res = await fetch(`/api/contracts/${encodeURIComponent(contractId)}/sign`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name,
-        agreed: true
-      }),
+      body: JSON.stringify(payload),
     });
 
     const data = await res.json().catch(() => ({}));

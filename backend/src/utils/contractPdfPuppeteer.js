@@ -1,7 +1,7 @@
 const PDFDocument = require("pdfkit");
 
 function formatIls(value) {
-  return Number(value || 0).toLocaleString("he-IL");
+  return Number(value || 0).toLocaleString("en-US");
 }
 
 function formatPct(value) {
@@ -10,7 +10,7 @@ function formatPct(value) {
 
 function formatDate(value) {
   if (!value) return "";
-  return new Date(value).toLocaleString("he-IL");
+  return new Date(value).toLocaleString("en-GB");
 }
 
 async function buildContractPdfBuffer({ contract, user, property }) {
@@ -31,34 +31,48 @@ async function buildContractPdfBuffer({ contract, user, property }) {
       doc.on("end", () => resolve(Buffer.concat(chunks)));
       doc.on("error", reject);
 
-      doc.fontSize(20).text("חוזה השקעה", { align: "center" });
+      doc.fontSize(20).text("Signed Investment Contract", { align: "center" });
       doc.moveDown(1.5);
 
       doc.fontSize(12);
-      doc.text(`מזהה חוזה: ${String(contract._id)}`);
-      doc.text(`שם משקיע: ${contract?.signerName || user?.name || user?.email || ""}`);
-      doc.text(`אימייל: ${user?.email || ""}`);
+      doc.text(`Contract ID: ${String(contract._id)}`);
+      doc.text(`Signer Name: ${contract?.signerName || user?.name || user?.email || ""}`);
+      doc.text(`Signer Email: ${user?.email || ""}`);
       doc.moveDown();
 
-      doc.text(`נכס: ${property?.title || ""} • ${property?.city || ""}`);
-      doc.text(`שווי נכס: ₪ ${formatIls(contract.propertyValue)}`);
-      doc.text(`סכום השקעה: ₪ ${formatIls(contract.amount)}`);
-      doc.text(`אחוז בעלות: ${formatPct(contract.ownershipPercent)}`);
+      doc.text(`Property: ${property?.title || ""} • ${property?.city || ""}`);
+      doc.text(`Property Value: ILS ${formatIls(contract.propertyValue)}`);
+      doc.text(`Investment Amount: ILS ${formatIls(contract.amount)}`);
+      doc.text(`Ownership Percent: ${formatPct(contract.ownershipPercent)}`);
       doc.moveDown();
 
-      doc.text(`תאריך חתימה: ${formatDate(contract.signedDate || contract.signedAt)}`);
-      doc.text(`IP חותם: ${contract?.signerIp || ""}`);
-      doc.text(`User-Agent: ${contract?.signerUserAgent || ""}`);
-      doc.moveDown(1.5);
+      doc.text(`Signed At: ${formatDate(contract.signedDate || contract.signedAt)}`);
+      doc.text(`Signer IP: ${contract?.signerIp || ""}`);
+      doc.text(`User Agent: ${contract?.signerUserAgent || ""}`);
+      doc.moveDown(2);
 
       doc.text(
-        "אני מאשר/ת כי קראתי והסכמתי לתנאי ההשקעה, וכי החוזה אושר אלקטרונית.",
-        { align: "right" }
+        "The signer electronically approved the investment contract and accepted the investment terms.",
+        { align: "left" }
       );
 
-      doc.moveDown(2);
-      doc.text("חתימה אלקטרונית:", { underline: true });
-      doc.text(contract?.signerName || user?.name || user?.email || "");
+      if (contract.signatureDataUrl && contract.signatureDataUrl.startsWith("data:image")) {
+        try {
+          const base64 = contract.signatureDataUrl.split(",")[1];
+          const imgBuffer = Buffer.from(base64, "base64");
+
+          doc.moveDown(2);
+          doc.text("Digital Signature:", { underline: true });
+          doc.moveDown(0.5);
+
+          doc.image(imgBuffer, {
+            fit: [220, 90],
+            align: "left",
+          });
+        } catch (imgErr) {
+          console.error("[buildContractPdfBuffer] Failed to embed signature image:", imgErr);
+        }
+      }
 
       doc.end();
     } catch (err) {

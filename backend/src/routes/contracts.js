@@ -196,7 +196,7 @@ router.get("/:id", async (req, res) => {
 // POST /api/contracts/:id/sign
 router.post("/:id/sign", async (req, res) => {
   try {
-    const { name, agreed } = req.body || {};
+    const { name, agreed, signatureDataUrl } = req.body || {};
     const userId = getUserId(req);
 
     if (!userId) {
@@ -229,7 +229,10 @@ router.post("/:id/sign", async (req, res) => {
     contract.signerName = String(name).trim();
     contract.signerIp = req.ip;
     contract.signerUserAgent = req.headers["user-agent"];
-    contract.signatureDataUrl = null;
+    contract.signatureDataUrl =
+      signatureDataUrl && typeof signatureDataUrl === "string"
+        ? signatureDataUrl
+        : null;
 
     await contract.save();
 
