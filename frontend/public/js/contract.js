@@ -1,68 +1,90 @@
-const params = new URLSearchParams(window.location.search);
-const contractId = params.get("contractId");
-let currentContract = null;
 let signaturePad = null;
+let contractId = null;
+let currentContract = null;
 
 const el = (id) => document.getElementById(id);
-const messageEl = document.getElementById("contractMessage");
-const signSection = document.querySelector(".contract-sign-section");
 
-function fmtILS(n) {
-  return `${Number(n || 0).toLocaleString("he-IL")} ₪`;
+function fmtILS(value) {
+  return `₪ ${Number(value || 0).toLocaleString("he-IL")}`;
 }
 
-function showError(msg) {
+function showError(message) {
   const errorEl = el("error");
   if (!errorEl) return;
-  errorEl.textContent = msg || "שגיאה";
-  errorEl.style.display = "block";
+  errorEl.textContent = message || "";
+  errorEl.style.display = message ? "block" : "none";
 }
 
 function hideError() {
-  const errorEl = el("error");
-  if (!errorEl) return;
-  errorEl.style.display = "none";
+  showError("");
 }
 
-function setMessage(text, isError = true) {
-  if (!messageEl) return;
-  messageEl.textContent = text;
-  messageEl.style.color = isError ? "#b91c1c" : "#15803d";
+function setMessage(message, isError = true) {
+  const box = el("contractMessage");
+  if (!box) return;
+  box.textContent = message || "";
+  box.style.color = isError ? "#b91c1c" : "#166534";
+}
+
+function showSignedBanner(message) {
+  const banner = el("signedBanner");
+  if (!banner) return;
+  banner.textContent = message || "החוזה נחתם בהצלחה.";
+  banner.style.display = "block";
 }
 
 function hideSignatureSectionAfterSuccess() {
-  if (signSection) {
-    signSection.style.display = "none";
-  }
-}
-
-function showSignedBanner(text = "ההסכם אושר בהצלחה.") {
-  const container = signSection?.parentElement;
-  if (!container) return;
-
-  let banner = container.querySelector(".contract-signed-banner");
-  if (!banner) {
-    banner = document.createElement("div");
-    banner.className = "contract-signed-banner";
-    container.appendChild(banner);
-  }
-
-  banner.textContent = text;
-}
-
-function updateSignButtonState() {
-  const name = el("signerName")?.value?.trim();
-  const agreed = el("agreeCheck")?.checked;
-  const btn = el("signBtn");
-
-  if (btn) btn.disabled = !(name && agreed);
+  const signBox = el("signBox");
+  if (signBox) signBox.style.display = "none";
 }
 
 function setContractText({ name, amount, ownershipPercent, propertyValue }) {
-  const nameText = name || "__________";
-  const pct = Number.isFinite(ownershipPercent) ? (ownershipPercent * 100).toFixed(2) : "0.00";
-  el("contractText").textContent =
-    `אני, ${nameText}, מאשר כי השקענו סך של ${fmtILS(amount)} המהווים ${pct}% משווי הנכס (${fmtILS(propertyValue)})`;
+  const contractText = el("contractText");
+  if (!contractText) return;
+
+  const pct = `${(Number(ownershipPercent || 0) * 100).toFixed(2)}%`;
+
+  contractText.textContent =
+    `אני, ${name || "המשקיע/ה"}, מאשר/ת כי השקעתי סך של ${fmtILS(amount)} ` +
+    `המהווים ${pct} משווי הנכס (${fmtILS(propertyValue)}).`;
+}
+
+function resizeSignatureCanvas() {
+  const canvas = el("signatureCanvas");
+  if (!canvas) return;
+
+  const ratio = Math.max(window.devicePixelRatio || 1, 1);
+  const width = canvas.offsetWidth;
+  const height = 220;
+
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
+
+  const ctx = canvas.getContext("2d");
+  ctx.scale(ratio, ratio);
+
+  if (signaturePad) {
+    signaturePad.clear();
+  }
+}
+
+function initSignaturePad() {
+  const canvas = el("signatureCanvas");
+  if (!canvas || typeof SignaturePad === "undefined") return;
+
+  resizeSignatureCanvas();
+
+  signaturePad = new SignaturePad(canvas, {
+    minWidth: 1,
+    maxWidth: 2.5,
+    penColor: "#111827",
+  });
+
+  window.addEventListener("resize", resizeSignatureCanvas);
+
+  el("clearSignatureBtn")?.addEventListener("click", () => {
+    signaturePad?.clear();
+  });
 }
 
 async function loadContract() {
@@ -103,25 +125,20 @@ async function loadContract() {
     });
 
     if (data.status === "SIGNED") {
-      const signBox = el("signBox");
-      const signStatus = el("signStatus");
-      const signBtn = el("signBtn");
-
-      if (signBox) signBox.style.display = "none";
-      if (signStatus) {
-        signStatus.textContent = "ההסכם כבר אושר";
-        signStatus.style.display = "block";
-      }
-      if (signBtn) signBtn.disabled = true;
-
       hideSignatureSectionAfterSuccess();
 
+      const signStatus = el("signStatus");
+      if (signStatus) {
+        signStatus.textContent = "החוזה כבר נחתם";
+        signStatus.style.display = "block";
+      }
+
       const signedText = data.signedDate
-        ? `ההסכם כבר אושר בתאריך ${new Date(data.signedDate).toLocaleString("he-IL")}`
-        : "ההסכם כבר אושר בהצלחה.";
+        ? `החוזה כבר נחתם בתאריך ${new Date(data.signedDate).toLocaleString("he-IL")}`
+        : "החוזה כבר נחתם בהצלחה.";
 
       showSignedBanner(signedText);
-      setMessage("ההסכם כבר אושר.", false);
+      setMessage("החוזה כבר נחתם.", false);
     }
 
     hideError();
@@ -131,22 +148,18 @@ async function loadContract() {
   }
 }
 
-el("signerName")?.addEventListener("input", () => {
-  updateSignButtonState();
-  setContractText({
-    name: el("signerName")?.value?.trim(),
-    amount: Number(currentContract?.amount || 0),
-    ownershipPercent: Number(currentContract?.ownershipPercent || 0),
-    propertyValue: Number(currentContract?.propertyValue || 0),
-  });
-});
-
-el("agreeCheck")?.addEventListener("change", updateSignButtonState);
-
-el("signBtn")?.addEventListener("click", async () => {
+function updateSignButtonState() {
   const name = el("signerName")?.value?.trim();
   const agreed = el("agreeCheck")?.checked;
-  const signBtn = el("signBtn");
+  const button = el("signBtn");
+
+  if (!button) return;
+  button.disabled = !(name && agreed);
+}
+
+async function signContract() {
+  const name = el("signerName")?.value?.trim();
+  const agreed = el("agreeCheck")?.checked;
 
   if (!name) {
     showError("יש להזין שם מלא");
@@ -163,9 +176,13 @@ el("signBtn")?.addEventListener("click", async () => {
     return;
   }
 
+  const signBtn = el("signBtn");
+  const signStatus = el("signStatus");
+
   try {
     hideError();
     setMessage("");
+
     if (signBtn) signBtn.disabled = true;
 
     const payload = {
@@ -187,7 +204,7 @@ el("signBtn")?.addEventListener("click", async () => {
     const data = await res.json().catch(() => ({}));
 
     if (!res.ok) {
-      throw new Error(data?.message || "שגיאה באישור ההסכם");
+      throw new Error(data?.message || "שגיאה בחתימה");
     }
 
     currentContract = {
@@ -195,20 +212,18 @@ el("signBtn")?.addEventListener("click", async () => {
       status: "SIGNED",
       signerName: name,
       signedDate: new Date().toISOString(),
+      signatureDataUrl: payload.signatureDataUrl || null,
     };
 
-    showSignedBanner(`ההסכם אושר בהצלחה בתאריך ${new Date().toLocaleString("he-IL")}`);
-    setMessage("ההסכם אושר בהצלחה.", false);
+    hideSignatureSectionAfterSuccess();
 
-    const signBox = el("signBox");
-    const signStatus = el("signStatus");
-    if (signBox) signBox.style.display = "none";
     if (signStatus) {
-      signStatus.textContent = "ההסכם אושר בהצלחה";
+      signStatus.textContent = "החתימה נשמרה בהצלחה";
       signStatus.style.display = "block";
     }
 
-    hideSignatureSectionAfterSuccess();
+    showSignedBanner(`ההסכם אושר בהצלחה בתאריך ${new Date().toLocaleString("he-IL")}`);
+    setMessage("ההסכם אושר בהצלחה.", false);
 
     const targetPropertyId = data?.propertyId || currentContract?.propertyId;
 
@@ -221,31 +236,48 @@ el("signBtn")?.addEventListener("click", async () => {
         }, 1200);
       }
     } else {
-      showError("ההסכם אושר, אבל יצירת ה-PDF נכשלה זמנית.");
+      showError("ההסכם אושר, אבל יצירת ה-PDF נכשלה זמנית. נסה שוב להוריד בעוד רגע.");
+      setMessage("ההסכם אושר בהצלחה. אפשר לנסות להוריד שוב מהכפתור הירוק.", false);
       if (signBtn) signBtn.disabled = false;
     }
   } catch (err) {
-    console.error("Approve contract error:", err);
-    showError(err.message || "שגיאה באישור ההסכם");
+    console.error("Sign error:", err);
+    showError(err.message || "שגיאה בחתימה");
     if (signBtn) signBtn.disabled = false;
   }
-});
+}
 
-el("downloadBtn")?.addEventListener("click", async () => {
+async function downloadContract() {
   if (!contractId) {
     showError("שגיאה: מזהה חוזה חסר");
     return;
   }
 
   window.open(`/api/contracts/${encodeURIComponent(contractId)}/download`, "_blank");
-});
+}
 
-el("backToPropertyBtn")?.addEventListener("click", () => {
-  const targetPropertyId = currentContract?.propertyId;
-  if (targetPropertyId) {
-    window.location.href = `/property.html?id=${encodeURIComponent(targetPropertyId)}`;
+function goBackToProperty() {
+  const propertyId = currentContract?.propertyId;
+  if (!propertyId) {
+    window.location.href = "/index.html";
+    return;
   }
-});
 
-loadContract();
+  window.location.href = `/property.html?id=${encodeURIComponent(propertyId)}`;
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  const params = new URLSearchParams(window.location.search);
+  contractId = params.get("contractId");
+
+  initSignaturePad();
+
+  await loadContract();
+
+  el("signerName")?.addEventListener("input", updateSignButtonState);
+  el("agreeCheck")?.addEventListener("change", updateSignButtonState);
+  el("signBtn")?.addEventListener("click", signContract);
+  el("downloadBtn")?.addEventListener("click", downloadContract);
+  el("backToPropertyBtn")?.addEventListener("click", goBackToProperty);
+});
 

@@ -1012,4 +1012,197 @@
   padding: 10px 14px;
   cursor: pointer;
 }
+
+body[data-page="contract"] {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: #f9fafb;
+  padding: 20px;
+}
+
+.contract-wrap {
+  max-width: 720px;
+  margin: 0 auto;
+  background: #fff;
+  border-radius: 16px;
+  padding: 32px;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.contract-title {
+  margin: 0 0 16px;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.contract-error {
+  color: #b91c1c;
+  margin: 10px 0;
+  padding: 12px;
+  background: #fee2e2;
+  border-radius: 8px;
+}
+
+.summary {
+  background: #f9fafb;
+  padding: 20px;
+  border-radius: 12px;
+  margin: 20px 0;
+}
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.summary-row.total {
+  font-weight: 700;
+  border-top: 2px solid #e5e7eb;
+  padding-top: 10px;
+  margin-top: 10px;
+}
+
+.contract-text {
+  line-height: 1.8;
+  margin: 12px 0 0;
+}
+
+.contract-sign-section {
+  margin-top: 28px;
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 20px;
+}
+
+.contract-message {
+  margin-top: 14px;
+  font-size: 14px;
+  color: #b91c1c;
+}
+
+.contract-signed-banner {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #dcfce7;
+  border: 1px solid #86efac;
+  color: #166534;
+  font-weight: 700;
+}
+
+.sign-box {
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+}
+
+.contract-label {
+  display: block;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+.contract-input {
+  width: 100%;
+  padding: 10px;
+  margin-top: 6px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+
+.contract-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  margin-top: 16px;
+}
+
+.sign-btn {
+  width: 100%;
+  padding: 14px;
+  background: #3b82f6;
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 16px;
+}
+
+.sign-btn:disabled {
+  background: #9ca3af;
+  cursor: not-allowed;
+}
+
+.sign-status {
+  margin-top: 10px;
+  color: #059669;
+}
+
+.contract-actions {
+  margin-top: 16px;
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.download-btn {
+  background: #10b981;
+}
+
+.back-btn {
+  background: #6b7280;
+}
+
+.signature-box {
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.signature-box h3 {
+  margin: 0 0 8px;
+}
+
+.signature-box p {
+  margin: 0 0 12px;
+  color: #475569;
+}
+
+.signature-canvas {
+  display: block;
+  width: 100%;
+  height: 220px;
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  touch-action: none;
+}
+
+.signature-actions {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 10px;
+}
+
+.secondary-btn {
+  padding: 10px 16px;
+  background: #e5e7eb;
+  color: #111827;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.secondary-btn:hover {
+  background: #d1d5db;
+}
   
