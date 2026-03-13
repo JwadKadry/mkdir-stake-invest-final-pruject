@@ -29,6 +29,8 @@ function contractHtml({ user, property, contract }) {
     <div class="row"><div>שווי נכס:</div><div>₪ ${value}</div></div>
     <div class="row"><div>סכום השקעה:</div><div>₪ ${amount}</div></div>
     <div class="row"><div>אחוז בעלות:</div><div>${pct}%</div></div>
+    <div class="row"><div>אושר אלקטרונית על ידי:</div><div>${contract?.signerName || user?.name || user?.email || ""}</div></div>
+    <div class="row"><div>תאריך אישור:</div><div>${contract?.signedDate ? new Date(contract.signedDate).toLocaleString("he-IL") : ""}</div></div>
 
     <div class="muted">
       אני מאשר/ת כי ביצעתי השקעה בסכום המצוין לעיל ומסכים/ה לתנאי ההשקעה.

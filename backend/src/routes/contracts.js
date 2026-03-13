@@ -70,12 +70,22 @@ router.post("/debug/create-test-contract", async (req, res) => {
 
 router.post("/qa/create-contract", async (req, res) => {
   try {
+    console.log("[QA CREATE CONTRACT] req.user =", req.user);
+
     const userId = req.user?._id || req.user?.id;
     if (!userId) {
       return res.status(401).json({ status: "ERROR", message: "Unauthorized" });
     }
 
-    if (!req.user?.isAdmin) {
+    const isAdmin =
+      req.user?.isAdmin === true ||
+      req.user?.role === "admin" ||
+      req.user?.role === "ADMIN" ||
+      req.user?.admin === true;
+
+    console.log("[QA CREATE CONTRACT] isAdmin =", isAdmin);
+
+    if (!isAdmin) {
       return res.status(403).json({ status: "ERROR", message: "Forbidden" });
     }
 
@@ -89,15 +99,12 @@ router.post("/qa/create-contract", async (req, res) => {
       return res.status(404).json({ status: "ERROR", message: "Property not found" });
     }
 
-    const safeAmount = Number(amount);
-    const propertyValue = Number(property.price || 0);
-
     const contract = await Contract.create({
       userId,
       propertyId: property._id,
-      amount: safeAmount,
-      propertyValue,
-      ownershipPercent: propertyValue > 0 ? safeAmount / propertyValue : 0,
+      amount: Number(amount),
+      propertyValue: Number(property.price || 0),
+      ownershipPercent: Number(property.price || 0) > 0 ? Number(amount) / Number(property.price) : 0,
       status: "DRAFT",
       signedDate: null,
       signatureDataUrl: null,
