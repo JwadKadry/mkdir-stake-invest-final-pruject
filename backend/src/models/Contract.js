@@ -19,8 +19,12 @@ const ContractSchema = new mongoose.Schema(
     signerUserAgent: { type: String },
     signatureDataUrl: { type: String, default: null },
 
-    pdfPath: { type: String, default: null },
+    pdfFileId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    pdfMimeType: { type: String, default: "application/pdf" },
     pdfSha256: { type: String, default: null },
+
+    // אפשר להשאיר זמנית לתאימות לאחור
+    pdfPath: { type: String, default: null },
   },
   { timestamps: true }
 );

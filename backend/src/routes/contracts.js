@@ -1,15 +1,12 @@
 const express = require("express");
-const fs = require("fs");
-const path = require("path");
+const crypto = require("crypto");
+const mongoose = require("mongoose");
 
 const Contract = require("../models/Contract");
 const User = require("../models/User");
 const Property = require("../models/Property");
 const requireAuth = require("../middlewares/requireAuth");
-const {
-  saveContractPdf,
-  buildContractPdfBuffer,
-} = require("../utils/contractPdfPuppeteer");
+const { buildContractPdfBuffer } = require("../utils/contractPdfPuppeteer");
 
 const router = express.Router();
 
@@ -27,6 +24,12 @@ function isAdminUser(req) {
   );
 }
 
+function getContractsBucket() {
+  return new mongoose.mongo.GridFSBucket(mongoose.connection.db, {
+    bucketName: "contractPdfs",
+  });
+}
+
 async function loadContractContext(contract) {
   const user = await User.findById(contract.userId).lean();
   const property = await Property.findById(contract.propertyId).lean();
@@ -38,66 +41,59 @@ async function loadContractContext(contract) {
   return { user, property };
 }
 
+async function uploadPdfBufferToGridFS({ contractId, pdfBuffer }) {
+  const bucket = getContractsBucket();
+
+  return new Promise((resolve, reject) => {
+    const filename = `contract_${contractId}.pdf`;
+    const uploadStream = bucket.openUploadStream(filename, {
+      contentType: "application/pdf",
+      metadata: {
+        contractId: String(contractId),
+        kind: "signed-contract",
+      },
+    });
+
+    uploadStream.end(pdfBuffer);
+
+    uploadStream.on("finish", () => {
+      resolve(uploadStream.id);
+    });
+
+    uploadStream.on("error", reject);
+  });
+}
+
 async function ensurePdfForContract(contract) {
+  if (contract.pdfFileId) {
+    return {
+      mode: "gridfs",
+      fileId: contract.pdfFileId,
+    };
+  }
+
   const { user, property } = await loadContractContext(contract);
-  const outDir = path.resolve(__dirname, "../../uploads/contracts");
+  const pdfBuffer = await buildContractPdfBuffer({ contract, user, property });
+  const sha256 = crypto.createHash("sha256").update(pdfBuffer).digest("hex");
+  const fileId = await uploadPdfBufferToGridFS({
+    contractId: contract._id,
+    pdfBuffer,
+  });
 
-  if (contract.pdfPath) {
-    const resolvedPath = path.resolve(contract.pdfPath);
-    if (fs.existsSync(resolvedPath)) {
-      return {
-        mode: "file",
-        resolvedPath,
-      };
-    }
-  }
+  contract.pdfFileId = fileId;
+  contract.pdfSha256 = sha256;
+  contract.pdfMimeType = "application/pdf";
+  await contract.save();
 
-  try {
-    const { filePath, sha256, pdfBuffer } = await saveContractPdf({
-      contract,
-      user,
-      property,
-      outDir,
-    });
-
-    contract.pdfPath = filePath;
-    contract.pdfSha256 = sha256;
-    await contract.save();
-
-    const resolvedPath = path.resolve(filePath);
-
-    if (fs.existsSync(resolvedPath)) {
-      return {
-        mode: "file",
-        resolvedPath,
-      };
-    }
-
-    return {
-      mode: "buffer",
-      pdfBuffer,
-      sha256,
-    };
-  } catch (fileErr) {
-    console.error("[ensurePdfForContract][file] Error:", fileErr);
-
-    const pdfBuffer = await buildContractPdfBuffer({
-      contract,
-      user,
-      property,
-    });
-
-    return {
-      mode: "buffer",
-      pdfBuffer,
-      sha256: contract.pdfSha256 || null,
-    };
-  }
+  return {
+    mode: "buffer",
+    pdfBuffer,
+    fileId,
+  };
 }
 
 /**
- * Admin QA route:
- * create a test contract with amount 0 and skip payment flow
+ * Admin QA route: create a 0₪ contract without payment flow
  */
 router.post("/qa/create-contract", async (req, res) => {
   try {
@@ -113,22 +109,17 @@ router.post("/qa/create-contract", async (req, res) => {
     const { propertyId, amount = 0 } = req.body || {};
 
     if (!propertyId) {
-      return res
-        .status(400)
-        .json({ status: "ERROR", message: "propertyId is required" });
+      return res.status(400).json({ status: "ERROR", message: "propertyId is required" });
     }
 
     const property = await Property.findById(propertyId).lean();
     if (!property) {
-      return res
-        .status(404)
-        .json({ status: "ERROR", message: "Property not found" });
+      return res.status(404).json({ status: "ERROR", message: "Property not found" });
     }
 
     const propertyValue = Number(property.price || 0);
     const safeAmount = Math.max(0, Number(amount || 0));
-    const ownershipPercent =
-      propertyValue > 0 ? safeAmount / propertyValue : 0;
+    const ownershipPercent = propertyValue > 0 ? safeAmount / propertyValue : 0;
 
     const contract = await Contract.create({
       userId,
@@ -150,7 +141,7 @@ router.post("/qa/create-contract", async (req, res) => {
     });
   } catch (err) {
     console.error("[qaCreateContract] Error:", err);
-    return res.status(500).json({ status: "ERROR", message: "Server error" });
+    return res.status(500).json({ status: "ERROR", message: err?.message || "Server error" });
   }
 });
 
@@ -171,40 +162,34 @@ router.get("/:id", async (req, res) => {
       .lean();
 
     if (!contract) {
-      return res
-        .status(404)
-        .json({ status: "ERROR", message: "Contract not found" });
+      return res.status(404).json({ status: "ERROR", message: "Contract not found" });
     }
 
     const property = contract.propertyId || null;
-    const propertyValue = Number(contract.propertyValue || property?.price || 0);
-    const amount = Number(contract.amount || contract.investmentId?.amount || 0);
-    const ownershipPercent = Number(contract.ownershipPercent || 0);
 
     return res.json({
       status: "OK",
       data: {
         id: String(contract._id),
-        investmentId: contract.investmentId?._id
-          ? String(contract.investmentId._id)
-          : null,
+        investmentId: contract.investmentId?._id ? String(contract.investmentId._id) : null,
         propertyId: property?._id ? String(property._id) : null,
         propertyTitle: property?.title || "",
         propertyCity: property?.city || "",
         propertyImageUrl: property?.imageUrl || "",
-        amount,
-        propertyValue,
-        ownershipPercent,
+        amount: Number(contract.amount || contract.investmentId?.amount || 0),
+        propertyValue: Number(contract.propertyValue || property?.price || 0),
+        ownershipPercent: Number(contract.ownershipPercent || 0),
         status: contract.status,
         signedAt: contract.signedAt,
         signedDate: contract.signedDate,
         signerName: contract.signerName,
         signatureDataUrl: contract.signatureDataUrl || null,
+        pdfFileId: contract.pdfFileId ? String(contract.pdfFileId) : null,
       },
     });
   } catch (err) {
     console.error("[getContract] Error:", err);
-    return res.status(500).json({ status: "ERROR", message: "Server error" });
+    return res.status(500).json({ status: "ERROR", message: err?.message || "Server error" });
   }
 });
 
@@ -224,15 +209,11 @@ router.post("/:id/sign", async (req, res) => {
     });
 
     if (!contract) {
-      return res
-        .status(404)
-        .json({ status: "ERROR", message: "Contract not found" });
+      return res.status(404).json({ status: "ERROR", message: "Contract not found" });
     }
 
     if (!name || !String(name).trim()) {
-      return res
-        .status(400)
-        .json({ status: "ERROR", message: "Signer name is required" });
+      return res.status(400).json({ status: "ERROR", message: "Signer name is required" });
     }
 
     if (agreed !== true) {
@@ -253,7 +234,6 @@ router.post("/:id/sign", async (req, res) => {
     await contract.save();
 
     let pdfReady = false;
-
     try {
       await ensurePdfForContract(contract);
       pdfReady = true;
@@ -272,7 +252,7 @@ router.post("/:id/sign", async (req, res) => {
     });
   } catch (err) {
     console.error("[signContract] Error:", err);
-    return res.status(500).json({ status: "ERROR", message: "Server error" });
+    return res.status(500).json({ status: "ERROR", message: err?.message || "Server error" });
   }
 });
 
@@ -290,15 +270,11 @@ router.get("/:id/download", async (req, res) => {
     });
 
     if (!contract) {
-      return res
-        .status(404)
-        .json({ status: "ERROR", message: "Contract not found" });
+      return res.status(404).json({ status: "ERROR", message: "Contract not found" });
     }
 
     if (contract.status !== "SIGNED") {
-      return res
-        .status(400)
-        .json({ status: "ERROR", message: "Contract not signed yet" });
+      return res.status(400).json({ status: "ERROR", message: "Contract not signed yet" });
     }
 
     const pdfResult = await ensurePdfForContract(contract);
@@ -309,16 +285,28 @@ router.get("/:id/download", async (req, res) => {
       `attachment; filename="contract_${contract._id}.pdf"`
     );
 
-    if (pdfResult.mode === "file") {
-      return res.sendFile(pdfResult.resolvedPath);
+    if (pdfResult.mode === "buffer") {
+      return res.send(pdfResult.pdfBuffer);
     }
 
-    return res.send(pdfResult.pdfBuffer);
+    const bucket = getContractsBucket();
+    const downloadStream = bucket.openDownloadStream(
+      new mongoose.Types.ObjectId(pdfResult.fileId)
+    );
+
+    downloadStream.on("error", (err) => {
+      console.error("[downloadContract][gridfs] Error:", err);
+      if (!res.headersSent) {
+        res.status(500).json({ status: "ERROR", message: "Failed to download PDF" });
+      }
+    });
+
+    return downloadStream.pipe(res);
   } catch (err) {
     console.error("[downloadContract] Error details:", err);
     return res.status(500).json({
       status: "ERROR",
-      message: err?.message || "Server error"
+      message: err?.message || "Server error",
     });
   }
 });
