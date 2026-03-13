@@ -1,16 +1,18 @@
+const fs = require("fs");
+const path = require("path");
 const PDFDocument = require("pdfkit");
 
-function formatIls(value) {
-  return Number(value || 0).toLocaleString("en-US");
+function fmtIls(value) {
+  return Number(value || 0).toLocaleString("he-IL");
 }
 
-function formatPct(value) {
+function fmtPct(value) {
   return `${(Number(value || 0) * 100).toFixed(2)}%`;
 }
 
-function formatDate(value) {
+function fmtDate(value) {
   if (!value) return "";
-  return new Date(value).toLocaleString("en-GB");
+  return new Date(value).toLocaleString("he-IL");
 }
 
 async function buildContractPdfBuffer({ contract, user, property }) {
@@ -26,51 +28,73 @@ async function buildContractPdfBuffer({ contract, user, property }) {
         },
       });
 
+      const fontPath = path.resolve(
+        __dirname,
+        "../assets/fonts/NotoSansHebrew-Regular.ttf"
+      );
+
       const chunks = [];
       doc.on("data", (chunk) => chunks.push(chunk));
       doc.on("end", () => resolve(Buffer.concat(chunks)));
       doc.on("error", reject);
 
-      doc.fontSize(20).text("Signed Investment Contract", { align: "center" });
+      if (fs.existsSync(fontPath)) {
+        doc.registerFont("Hebrew", fontPath);
+        doc.font("Hebrew");
+      }
+
+      doc.fontSize(22).text("חוזה השקעה חתום", { align: "right" });
       doc.moveDown(1.5);
-
       doc.fontSize(12);
-      doc.text(`Contract ID: ${String(contract._id)}`);
-      doc.text(`Signer Name: ${contract?.signerName || user?.name || user?.email || ""}`);
-      doc.text(`Signer Email: ${user?.email || ""}`);
+
+      doc.text(`מזהה חוזה: ${String(contract._id)}`, { align: "right" });
+      doc.text(`שם חותם: ${contract?.signerName || user?.name || user?.email || ""}`, {
+        align: "right",
+      });
+      doc.text(`אימייל חותם: ${user?.email || ""}`, { align: "right" });
+
       doc.moveDown();
+      doc.text(`נכס: ${property?.title || ""} • ${property?.city || ""}`, {
+        align: "right",
+      });
+      doc.text(`שווי נכס: ₪ ${fmtIls(contract.propertyValue)}`, { align: "right" });
+      doc.text(`סכום השקעה: ₪ ${fmtIls(contract.amount)}`, { align: "right" });
+      doc.text(`אחוז בעלות: ${fmtPct(contract.ownershipPercent)}`, {
+        align: "right",
+      });
 
-      doc.text(`Property: ${property?.title || ""} • ${property?.city || ""}`);
-      doc.text(`Property Value: ILS ${formatIls(contract.propertyValue)}`);
-      doc.text(`Investment Amount: ILS ${formatIls(contract.amount)}`);
-      doc.text(`Ownership Percent: ${formatPct(contract.ownershipPercent)}`);
       doc.moveDown();
+      doc.text(`תאריך חתימה: ${fmtDate(contract.signedDate || contract.signedAt)}`, {
+        align: "right",
+      });
+      doc.text(`כתובת IP: ${contract?.signerIp || ""}`, { align: "right" });
+      doc.text(`דפדפן/מכשיר: ${contract?.signerUserAgent || ""}`, {
+        align: "right",
+      });
 
-      doc.text(`Signed At: ${formatDate(contract.signedDate || contract.signedAt)}`);
-      doc.text(`Signer IP: ${contract?.signerIp || ""}`);
-      doc.text(`User Agent: ${contract?.signerUserAgent || ""}`);
-      doc.moveDown(2);
-
+      doc.moveDown(1.5);
       doc.text(
-        "The signer electronically approved the investment contract and accepted the investment terms.",
-        { align: "left" }
+        "אני מאשר/ת כי קראתי והסכמתי לתנאי ההשקעה, וכי החוזה אושר ונחתם אלקטרונית.",
+        { align: "right" }
       );
 
-      if (contract.signatureDataUrl && contract.signatureDataUrl.startsWith("data:image")) {
+      if (contract.signatureDataUrl?.startsWith("data:image")) {
         try {
           const base64 = contract.signatureDataUrl.split(",")[1];
           const imgBuffer = Buffer.from(base64, "base64");
 
           doc.moveDown(2);
-          doc.text("Digital Signature:", { underline: true });
+          doc.text("חתימה דיגיטלית:", { align: "right", underline: true });
           doc.moveDown(0.5);
 
-          doc.image(imgBuffer, {
-            fit: [220, 90],
-            align: "left",
+          const imageWidth = 220;
+          const x = doc.page.width - doc.page.margins.right - imageWidth;
+
+          doc.image(imgBuffer, x, doc.y, {
+            fit: [imageWidth, 90],
           });
         } catch (imgErr) {
-          console.error("[buildContractPdfBuffer] Failed to embed signature image:", imgErr);
+          console.error("[buildContractPdfBuffer] signature image error:", imgErr);
         }
       }
 
