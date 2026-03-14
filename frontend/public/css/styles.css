@@ -1205,4 +1205,30 @@ body[data-page="contract"] {
 .secondary-btn:hover {
   background: #d1d5db;
 }
+
+.contract-full-text {
+  margin-top: 18px;
+  line-height: 1.9;
+  color: #111827;
+}
+
+.contract-full-text h2,
+.contract-full-text h3 {
+  margin: 22px 0 10px;
+  font-weight: 700;
+}
+
+.contract-full-text p {
+  margin: 0 0 12px;
+}
+
+.contract-full-text .contract-section {
+  margin-top: 18px;
+}
+
+.contract-full-text .contract-appendix {
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid #d1d5db;
+}
   

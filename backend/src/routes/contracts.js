@@ -185,6 +185,9 @@ router.get("/:id", async (req, res) => {
         signerName: contract.signerName,
         signatureDataUrl: contract.signatureDataUrl || null,
         pdfFileId: contract.pdfFileId ? String(contract.pdfFileId) : null,
+        contractVersion: contract.contractVersion || "stake-il-v1",
+        contractSnapshotHtml: contract.contractSnapshotHtml || "",
+        contractSnapshotText: contract.contractSnapshotText || "",
       },
     });
   } catch (err) {
@@ -196,7 +199,14 @@ router.get("/:id", async (req, res) => {
 // POST /api/contracts/:id/sign
 router.post("/:id/sign", async (req, res) => {
   try {
-    const { name, agreed, signatureDataUrl } = req.body || {};
+    const {
+      name,
+      agreed,
+      signatureDataUrl,
+      contractSnapshotHtml,
+      contractSnapshotText,
+      contractVersion,
+    } = req.body || {};
     const userId = getUserId(req);
 
     if (!userId) {
@@ -233,6 +243,11 @@ router.post("/:id/sign", async (req, res) => {
       signatureDataUrl && typeof signatureDataUrl === "string"
         ? signatureDataUrl
         : null;
+    contract.contractVersion = contractVersion || "stake-il-v1";
+    contract.contractSnapshotHtml =
+      typeof contractSnapshotHtml === "string" ? contractSnapshotHtml : "";
+    contract.contractSnapshotText =
+      typeof contractSnapshotText === "string" ? contractSnapshotText : "";
 
     await contract.save();
 

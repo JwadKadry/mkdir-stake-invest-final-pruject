@@ -25,6 +25,10 @@ const ContractSchema = new mongoose.Schema(
 
     // אפשר להשאיר זמנית לתאימות לאחור
     pdfPath: { type: String, default: null },
+
+    contractVersion: { type: String, default: "stake-il-v1" },
+    contractSnapshotHtml: { type: String, default: "" },
+    contractSnapshotText: { type: String, default: "" },
   },
   { timestamps: true }
 );
