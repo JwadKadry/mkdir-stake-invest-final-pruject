@@ -1,9 +1,7 @@
-const fs = require("fs");
-const path = require("path");
 const PDFDocument = require("pdfkit");
 
 function fmtIls(value) {
-  return Number(value || 0).toLocaleString("he-IL");
+  return Number(value || 0).toLocaleString("en-US");
 }
 
 function fmtPct(value) {
@@ -12,7 +10,7 @@ function fmtPct(value) {
 
 function fmtDate(value) {
   if (!value) return "";
-  return new Date(value).toLocaleString("he-IL");
+  return new Date(value).toLocaleString("en-GB");
 }
 
 async function buildContractPdfBuffer({ contract, user, property }) {
@@ -28,54 +26,36 @@ async function buildContractPdfBuffer({ contract, user, property }) {
         },
       });
 
-      const fontPath = path.resolve(
-        __dirname,
-        "../assets/fonts/NotoSansHebrew-Regular.ttf"
-      );
-
       const chunks = [];
       doc.on("data", (chunk) => chunks.push(chunk));
       doc.on("end", () => resolve(Buffer.concat(chunks)));
       doc.on("error", reject);
 
-      if (fs.existsSync(fontPath)) {
-        doc.registerFont("Hebrew", fontPath);
-        doc.font("Hebrew");
-      }
-
-      doc.fontSize(22).text("חוזה השקעה חתום", { align: "right" });
+      doc.fontSize(22).text("Signed Investment Contract", {
+        align: "center",
+      });
       doc.moveDown(1.5);
       doc.fontSize(12);
 
-      doc.text(`מזהה חוזה: ${String(contract._id)}`, { align: "right" });
-      doc.text(`שם חותם: ${contract?.signerName || user?.name || user?.email || ""}`, {
-        align: "right",
-      });
-      doc.text(`אימייל חותם: ${user?.email || ""}`, { align: "right" });
+      doc.text(`Contract ID: ${String(contract._id)}`);
+      doc.text("Signer Name:");
+      doc.text(`${contract?.signerName || user?.name || user?.email || ""}`);
+      doc.text(`Signer Email: ${user?.email || ""}`);
 
       doc.moveDown();
-      doc.text(`נכס: ${property?.title || ""} • ${property?.city || ""}`, {
-        align: "right",
-      });
-      doc.text(`שווי נכס: ₪ ${fmtIls(contract.propertyValue)}`, { align: "right" });
-      doc.text(`סכום השקעה: ₪ ${fmtIls(contract.amount)}`, { align: "right" });
-      doc.text(`אחוז בעלות: ${fmtPct(contract.ownershipPercent)}`, {
-        align: "right",
-      });
+      doc.text(`Property: ${property?.title || ""} • ${property?.city || ""}`);
+      doc.text(`Property Value: ILS ${fmtIls(contract.propertyValue)}`);
+      doc.text(`Investment Amount: ILS ${fmtIls(contract.amount)}`);
+      doc.text(`Ownership Percent: ${fmtPct(contract.ownershipPercent)}`);
 
       doc.moveDown();
-      doc.text(`תאריך חתימה: ${fmtDate(contract.signedDate || contract.signedAt)}`, {
-        align: "right",
-      });
-      doc.text(`כתובת IP: ${contract?.signerIp || ""}`, { align: "right" });
-      doc.text(`דפדפן/מכשיר: ${contract?.signerUserAgent || ""}`, {
-        align: "right",
-      });
+      doc.text(`Signed At: ${fmtDate(contract.signedDate || contract.signedAt)}`);
+      doc.text(`Signer IP: ${contract?.signerIp || ""}`);
+      doc.text(`User Agent: ${contract?.signerUserAgent || ""}`);
 
       doc.moveDown(1.5);
       doc.text(
-        "אני מאשר/ת כי קראתי והסכמתי לתנאי ההשקעה, וכי החוזה אושר ונחתם אלקטרונית.",
-        { align: "right" }
+        "The signer electronically approved the investment contract and accepted the investment terms."
       );
 
       if (contract.signatureDataUrl?.startsWith("data:image")) {
@@ -84,14 +64,12 @@ async function buildContractPdfBuffer({ contract, user, property }) {
           const imgBuffer = Buffer.from(base64, "base64");
 
           doc.moveDown(2);
-          doc.text("חתימה דיגיטלית:", { align: "right", underline: true });
+          doc.text("Digital Signature:", { underline: true });
           doc.moveDown(0.5);
 
-          const imageWidth = 220;
-          const x = doc.page.width - doc.page.margins.right - imageWidth;
-
-          doc.image(imgBuffer, x, doc.y, {
-            fit: [imageWidth, 90],
+          doc.image(imgBuffer, {
+            fit: [220, 90],
+            align: "left",
           });
         } catch (imgErr) {
           console.error("[buildContractPdfBuffer] signature image error:", imgErr);
