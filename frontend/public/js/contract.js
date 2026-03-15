@@ -377,7 +377,12 @@ async function signContract() {
 }
 
 function downloadContract() {
-  alert("הורדת אישור חתום ב-PDF אינה זמינה כרגע עקב תקלה זמנית. אפשר להשתמש בכפתור 'פתח חוזה מלא להדפסה'.");
+  const errorEl = el("error");
+  if (errorEl) {
+    errorEl.style.display = "none";
+    errorEl.textContent = "";
+  }
+  return;
 }
 
 function printFullContract() {
