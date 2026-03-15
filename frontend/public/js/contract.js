@@ -389,13 +389,13 @@ function printFullContract() {
   window.print();
 }
 
-function downloadFullContractHtml() {
+function openPrintableContract() {
   if (!contractId) {
     showError("שגיאה: מזהה חוזה חסר");
     return;
   }
 
-  window.open(`/api/contracts/${encodeURIComponent(contractId)}/download-html`, "_blank");
+  window.open(`/api/contracts/${encodeURIComponent(contractId)}/printable`, "_blank");
 }
 
 function goBackToProperty() {
@@ -423,8 +423,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   el("agreeCheck")?.addEventListener("change", updateSignButtonState);
   el("signBtn")?.addEventListener("click", signContract);
   el("downloadBtn")?.addEventListener("click", downloadContract);
-  el("downloadHtmlBtn")?.addEventListener("click", downloadFullContractHtml);
-  el("printContractBtn")?.addEventListener("click", printFullContract);
+  el("openPrintableBtn")?.addEventListener("click", openPrintableContract);
   el("backToPropertyBtn")?.addEventListener("click", goBackToProperty);
 });
 

@@ -103,6 +103,159 @@ function buildDownloadableContractHtml(contract) {
 </html>`;
 }
 
+function buildPrintableContractHtml(contract) {
+  const html = contract.contractSnapshotHtml || "<p>לא נמצא נוסח חוזה שמור.</p>";
+
+  return `<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <title>חוזה ${contract._id}</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      direction: rtl;
+      background: #f3f4f6;
+      color: #111827;
+      margin: 0;
+      padding: 24px;
+      line-height: 1.9;
+    }
+
+    .topbar {
+      max-width: 960px;
+      margin: 0 auto 16px;
+      display: flex;
+      gap: 12px;
+      justify-content: flex-start;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .topbar button {
+      border: none;
+      border-radius: 10px;
+      padding: 12px 18px;
+      font-size: 14px;
+      cursor: pointer;
+      background: #2563eb;
+      color: white;
+      font-weight: 700;
+    }
+
+    .topbar .secondary {
+      background: #6b7280;
+    }
+
+    .contract-wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+    }
+
+    .meta {
+      margin-bottom: 24px;
+      padding: 16px;
+      background: #f8fafc;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+    }
+
+    h1, h2, h3 {
+      margin-top: 22px;
+      margin-bottom: 10px;
+    }
+
+    p {
+      margin: 0 0 12px;
+    }
+
+    .contract-section {
+      margin-top: 18px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .contract-appendix {
+      margin-top: 28px;
+      padding-top: 18px;
+      border-top: 1px solid #d1d5db;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .signature-box {
+      margin-top: 28px;
+      padding-top: 18px;
+      border-top: 1px solid #d1d5db;
+    }
+
+    .signature-box img {
+      max-width: 260px;
+      height: auto;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      background: #fff;
+      display: block;
+    }
+
+    @media print {
+      body {
+        background: white;
+        padding: 0;
+      }
+
+      .topbar {
+        display: none !important;
+      }
+
+      .contract-wrap {
+        max-width: 100%;
+        margin: 0;
+        border-radius: 0;
+        box-shadow: none;
+        padding: 24px 32px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <button onclick="window.print()">הדפס / שמור כ-PDF</button>
+    <button class="secondary" onclick="window.close()">סגור</button>
+  </div>
+
+  <div class="contract-wrap">
+    <div class="meta">
+      <p><strong>מזהה חוזה:</strong> ${String(contract._id)}</p>
+      <p><strong>סטטוס:</strong> ${contract.status || ""}</p>
+      <p><strong>תאריך חתימה:</strong> ${
+        contract.signedDate ? new Date(contract.signedDate).toLocaleString("he-IL") : ""
+      }</p>
+      <p><strong>שם חותם:</strong> ${contract.signerName || ""}</p>
+      <p><strong>IP:</strong> ${contract.signerIp || ""}</p>
+    </div>
+
+    ${html}
+
+    ${
+      contract.signatureDataUrl
+        ? `
+      <div class="signature-box">
+        <h3>חתימה דיגיטלית</h3>
+        <img src="${contract.signatureDataUrl}" alt="חתימה דיגיטלית" />
+      </div>
+    `
+        : ""
+    }
+  </div>
+</body>
+</html>`;
+}
+
 function isAdminUser(req) {
   return Boolean(
     req.user?.isAdmin ||
@@ -395,6 +548,39 @@ router.get("/:id/download-html", async (req, res) => {
     return res.send(html);
   } catch (err) {
     console.error("[downloadContractHtml] Error:", err);
+    return res.status(500).json({
+      status: "ERROR",
+      message: err?.message || "Server error",
+    });
+  }
+});
+
+router.get("/:id/printable", async (req, res) => {
+  try {
+    const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ status: "ERROR", message: "Unauthorized" });
+    }
+
+    const contract = await Contract.findOne({
+      _id: req.params.id,
+      userId,
+    });
+
+    if (!contract) {
+      return res.status(404).json({ status: "ERROR", message: "Contract not found" });
+    }
+
+    if (contract.status !== "SIGNED") {
+      return res.status(400).json({ status: "ERROR", message: "Contract not signed yet" });
+    }
+
+    const html = buildPrintableContractHtml(contract);
+
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    return res.send(html);
+  } catch (err) {
+    console.error("[printableContract] Error:", err);
     return res.status(500).json({
       status: "ERROR",
       message: err?.message || "Server error",
