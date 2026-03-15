@@ -22,7 +22,7 @@
     "faker": "^6.6.6",
     "mongoose": "^9.1.2",
     "nodemailer": "^8.0.1",
-    "pdfkit": "^0.17.2",
+    "playwright": "^1.58.2",
     "puppeteer": "^24.2.0"
   },
   "devDependencies": {
