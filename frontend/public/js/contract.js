@@ -394,6 +394,10 @@ async function downloadContract() {
   window.open(`/api/contracts/${encodeURIComponent(contractId)}/download`, "_blank");
 }
 
+function printFullContract() {
+  window.print();
+}
+
 function goBackToProperty() {
   const propertyId = currentContract?.propertyId;
   if (!propertyId) {
@@ -419,6 +423,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   el("agreeCheck")?.addEventListener("change", updateSignButtonState);
   el("signBtn")?.addEventListener("click", signContract);
   el("downloadBtn")?.addEventListener("click", downloadContract);
+  el("printContractBtn")?.addEventListener("click", printFullContract);
   el("backToPropertyBtn")?.addEventListener("click", goBackToProperty);
 });
 
