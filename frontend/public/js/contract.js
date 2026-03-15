@@ -376,13 +376,8 @@ async function signContract() {
   }
 }
 
-async function downloadContract() {
-  if (!contractId) {
-    showError("שגיאה: מזהה חוזה חסר");
-    return;
-  }
-
-  window.open(`/api/contracts/${encodeURIComponent(contractId)}/download`, "_blank");
+function downloadContract() {
+  alert("הורדת אישור חתום ב-PDF אינה זמינה כרגע עקב תקלה זמנית. אפשר להשתמש בכפתור 'פתח חוזה מלא להדפסה'.");
 }
 
 function printFullContract() {

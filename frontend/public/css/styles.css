@@ -1301,4 +1301,10 @@ body[data-page="contract"] {
     page-break-inside: avoid;
   }
 }
+
+.temp-disabled-btn {
+  background: #9ca3af !important;
+  cursor: not-allowed;
+  opacity: 0.95;
+}
   
