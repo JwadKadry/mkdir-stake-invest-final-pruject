@@ -166,6 +166,7 @@ router.get("/:id", async (req, res) => {
     }
 
     const property = contract.propertyId || null;
+    const user = await User.findById(contract.userId).lean();
 
     return res.json({
       status: "OK",
@@ -188,6 +189,8 @@ router.get("/:id", async (req, res) => {
         contractVersion: contract.contractVersion || "stake-il-v1",
         contractSnapshotHtml: contract.contractSnapshotHtml || "",
         contractSnapshotText: contract.contractSnapshotText || "",
+        userEmail: user?.email || "",
+        userDisplayName: user?.name || "",
       },
     });
   } catch (err) {
