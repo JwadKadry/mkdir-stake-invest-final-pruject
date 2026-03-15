@@ -56,20 +56,17 @@ function buildFullContractHtml({ contract, property }) {
     contract?.userDisplayName ||
     "";
 
-  const userEmail = contract?.userEmail || "____________";
-  const propertyTitle = property?.title || contract?.propertyTitle || "____________";
-  const propertyCity = property?.city || contract?.propertyCity || "____________";
-  const propertyId = property?.id || property?._id || contract?.propertyId || "____________";
-
+  const userEmail = contract?.userEmail || "";
+  const propertyTitle = property?.title || contract?.propertyTitle || "";
+  const propertyCity = property?.city || contract?.propertyCity || "";
+  const propertyId = property?.id || property?._id || contract?.propertyId || "";
   const propertyValue = fmtILS(contract?.propertyValue || 0);
   const amount = fmtILS(contract?.amount || 0);
   const ownershipPercent = `${(Number(contract?.ownershipPercent || 0) * 100).toFixed(2)}%`;
-
   const signedAt = contract?.signedDate
     ? new Date(contract.signedDate).toLocaleString("he-IL")
     : new Date().toLocaleString("he-IL");
-
-  const contractId = contract?.id || contract?._id || "____________";
+  const contractId = contract?.id || contract?._id || "";
 
   return `
     <h2>הסכם השקעה ורכישת זכות כלכלית/חלק יחסי בנכס</h2>
@@ -80,20 +77,14 @@ function buildFullContractHtml({ contract, property }) {
     <div class="contract-section">
       <h3>1. מפעילת הפלטפורמה</h3>
       <p>שם החברה: STAKE-IL REAL ESTATE TECHNOLOGY LTD.</p>
-      <p>מס' חברה: ____________</p>
-      <p>כתובת: ____________</p>
       <p>דוא"ל: support@stake-il.com</p>
-      <p>טלפון: ____________</p>
       <p>להלן: "החברה" או "מפעילת הפלטפורמה"</p>
     </div>
 
     <div class="contract-section">
       <h3>2. המשקיע</h3>
-      <p>שם מלא: <strong>${signerName || "____________"}</strong></p>
-      <p>מס' תעודת זהות / דרכון: ____________</p>
-      <p>כתובת: ____________</p>
-      <p>דוא"ל: <strong>${userEmail}</strong></p>
-      <p>טלפון: ____________</p>
+      ${signerName ? `<p>שם מלא: <strong>${signerName}</strong></p>` : ""}
+      ${userEmail ? `<p>דוא"ל: <strong>${userEmail}</strong></p>` : ""}
       <p>להלן: "המשקיע"</p>
     </div>
 
@@ -110,15 +101,15 @@ function buildFullContractHtml({ contract, property }) {
 
     <div class="contract-section">
       <h3>נספח א' – פרטי העסקה</h3>
-      <p>שם הנכס: <strong>${propertyTitle}</strong></p>
-      <p>מספר נכס במערכת: <strong>${propertyId}</strong></p>
-      <p>כתובת: <strong>${propertyCity}</strong></p>
+      ${propertyTitle ? `<p>שם הנכס: <strong>${propertyTitle}</strong></p>` : ""}
+      ${propertyId ? `<p>מספר נכס במערכת: <strong>${propertyId}</strong></p>` : ""}
+      ${propertyCity ? `<p>כתובת / עיר: <strong>${propertyCity}</strong></p>` : ""}
       <p>שווי עסקה: <strong>${propertyValue}</strong></p>
       <p>סכום השקעת המשקיע: <strong>${amount}</strong></p>
       <p>החלק היחסי של המשקיע: <strong>${ownershipPercent}</strong></p>
-      <p>מזהה עסקה: <strong>${contractId}</strong></p>
+      ${contractId ? `<p>מזהה עסקה: <strong>${contractId}</strong></p>` : ""}
       <p>תאריך ושעה: <strong>${signedAt}</strong></p>
-      <p>כתובת IP / מזהה מערכת: <strong>${contract?.signerIp || "____________"}</strong></p>
+      ${contract?.signerIp ? `<p>כתובת IP / מזהה מערכת: <strong>${contract.signerIp}</strong></p>` : ""}
     </div>
   `;
 }

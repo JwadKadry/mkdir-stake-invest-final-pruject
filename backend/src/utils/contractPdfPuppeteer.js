@@ -1,5 +1,3 @@
-const fs = require("fs");
-const path = require("path");
 const PDFDocument = require("pdfkit");
 
 function fmtIls(value) {
@@ -28,37 +26,22 @@ async function buildContractPdfBuffer({ contract, user, property }) {
         },
       });
 
-      const fontPath = path.resolve(
-        __dirname,
-        "../assets/fonts/NotoSansHebrew-Regular.ttf"
-      );
-
       const chunks = [];
       doc.on("data", (chunk) => chunks.push(chunk));
       doc.on("end", () => resolve(Buffer.concat(chunks)));
       doc.on("error", reject);
 
-      if (fs.existsSync(fontPath)) {
-        doc.registerFont("Hebrew", fontPath);
-      }
-
       doc.font("Helvetica");
-      doc.fontSize(22).text("Signed Investment Contract", { align: "center" });
+      doc.fontSize(22).text("Signed Investment Contract", {
+        align: "center",
+      });
 
       doc.moveDown(1.5);
       doc.fontSize(12);
 
       doc.text(`Contract ID: ${String(contract._id)}`);
-      doc.text("Signer Name:");
-
-      if (fs.existsSync(fontPath)) {
-        doc.font("Hebrew").text(`${contract?.signerName || user?.name || user?.email || ""}`);
-        doc.font("Helvetica");
-      } else {
-        doc.text(`${contract?.signerName || user?.name || user?.email || ""}`);
-      }
-
       doc.text(`Signer Email: ${user?.email || ""}`);
+      doc.text(`Signer Display Name: ${user?.name || ""}`);
 
       doc.moveDown();
       doc.text(`Property: ${property?.title || ""} • ${property?.city || ""}`);
