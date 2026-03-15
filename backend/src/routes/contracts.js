@@ -6,7 +6,7 @@ const Contract = require("../models/Contract");
 const User = require("../models/User");
 const Property = require("../models/Property");
 const requireAuth = require("../middlewares/requireAuth");
-const { buildContractPdfBuffer } = require("../utils/contractPdfPuppeteer");
+const { buildContractPdfBufferFromHtml } = require("../utils/contractPdfPlaywright");
 
 const router = express.Router();
 
@@ -312,8 +312,7 @@ async function ensurePdfForContract(contract) {
     };
   }
 
-  const { user, property } = await loadContractContext(contract);
-  const pdfBuffer = await buildContractPdfBuffer({ contract, user, property });
+  const pdfBuffer = await buildContractPdfBufferFromHtml(contract);
   const sha256 = crypto.createHash("sha256").update(pdfBuffer).digest("hex");
   const fileId = await uploadPdfBufferToGridFS({
     contractId: contract._id,
@@ -609,33 +608,16 @@ router.get("/:id/download", async (req, res) => {
       return res.status(400).json({ status: "ERROR", message: "Contract not signed yet" });
     }
 
-    const pdfResult = await ensurePdfForContract(contract);
+    const pdfBuffer = await buildContractPdfBufferFromHtml(contract);
 
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader(
       "Content-Disposition",
       `attachment; filename="contract_${contract._id}.pdf"`
     );
-
-    if (pdfResult.mode === "buffer") {
-      return res.send(pdfResult.pdfBuffer);
-    }
-
-    const bucket = getContractsBucket();
-    const downloadStream = bucket.openDownloadStream(
-      new mongoose.Types.ObjectId(pdfResult.fileId)
-    );
-
-    downloadStream.on("error", (err) => {
-      console.error("[downloadContract][gridfs] Error:", err);
-      if (!res.headersSent) {
-        res.status(500).json({ status: "ERROR", message: "Failed to download PDF" });
-      }
-    });
-
-    return downloadStream.pipe(res);
+    return res.send(pdfBuffer);
   } catch (err) {
-    console.error("[downloadContract] Error details:", err);
+    console.error("[downloadContract] Error:", err);
     return res.status(500).json({
       status: "ERROR",
       message: err?.message || "Server error",
