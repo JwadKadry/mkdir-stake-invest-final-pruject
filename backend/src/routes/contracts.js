@@ -7,6 +7,7 @@ const User = require("../models/User");
 const Property = require("../models/Property");
 const requireAuth = require("../middlewares/requireAuth");
 const { buildContractPdfBufferFromHtml } = require("../utils/contractPdfPlaywright");
+const { sendSignedContractNotification } = require("../services/mailer");
 
 const router = express.Router();
 
@@ -492,6 +493,26 @@ router.post("/:id/sign", async (req, res) => {
       typeof contractSnapshotText === "string" ? contractSnapshotText : "";
 
     await contract.save();
+
+    let user = null;
+    let property = null;
+
+    try {
+      user = await User.findById(contract.userId).lean();
+      property = await Property.findById(contract.propertyId).lean();
+
+      const baseUrl = process.env.APP_BASE_URL || `${req.protocol}://${req.get("host")}`;
+      const printableUrl = `${baseUrl}/api/contracts/${contract._id}/printable`;
+
+      await sendSignedContractNotification({
+        contract,
+        user,
+        property,
+        printableUrl,
+      });
+    } catch (mailErr) {
+      console.error("[contractSign] signed mail send failed:", mailErr);
+    }
 
     let pdfReady = false;
     try {
