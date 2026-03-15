@@ -16,6 +16,93 @@ function getUserId(req) {
   return req.user?._id || req.user?.id || null;
 }
 
+function buildDownloadableContractHtml(contract) {
+  const html = contract.contractSnapshotHtml || "<p>לא נמצא נוסח חוזה שמור.</p>";
+
+  return `<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <title>חוזה_${contract._id}</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      direction: rtl;
+      background: #ffffff;
+      color: #111827;
+      margin: 0;
+      padding: 32px;
+      line-height: 1.8;
+    }
+    .contract-wrap {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    h1, h2, h3 {
+      margin-top: 22px;
+      margin-bottom: 10px;
+    }
+    p {
+      margin: 0 0 12px;
+    }
+    .contract-section {
+      margin-top: 18px;
+    }
+    .contract-appendix {
+      margin-top: 28px;
+      padding-top: 18px;
+      border-top: 1px solid #d1d5db;
+    }
+    .meta {
+      margin-bottom: 24px;
+      padding: 14px 16px;
+      background: #f8fafc;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+    }
+    .signature-box {
+      margin-top: 28px;
+      padding-top: 18px;
+      border-top: 1px solid #d1d5db;
+    }
+    .signature-box img {
+      max-width: 260px;
+      height: auto;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      background: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div class="contract-wrap">
+    <div class="meta">
+      <p><strong>מזהה חוזה:</strong> ${String(contract._id)}</p>
+      <p><strong>סטטוס:</strong> ${contract.status || ""}</p>
+      <p><strong>תאריך חתימה:</strong> ${
+        contract.signedDate ? new Date(contract.signedDate).toLocaleString("he-IL") : ""
+      }</p>
+      <p><strong>שם חותם:</strong> ${contract.signerName || ""}</p>
+      <p><strong>IP:</strong> ${contract.signerIp || ""}</p>
+    </div>
+
+    ${html}
+
+    ${
+      contract.signatureDataUrl
+        ? `
+      <div class="signature-box">
+        <h3>חתימה דיגיטלית</h3>
+        <img src="${contract.signatureDataUrl}" alt="חתימה דיגיטלית" />
+      </div>
+    `
+        : ""
+    }
+  </div>
+</body>
+</html>`;
+}
+
 function isAdminUser(req) {
   return Boolean(
     req.user?.isAdmin ||
@@ -274,6 +361,44 @@ router.post("/:id/sign", async (req, res) => {
   } catch (err) {
     console.error("[signContract] Error:", err);
     return res.status(500).json({ status: "ERROR", message: err?.message || "Server error" });
+  }
+});
+
+router.get("/:id/download-html", async (req, res) => {
+  try {
+    const userId = getUserId(req);
+    if (!userId) {
+      return res.status(401).json({ status: "ERROR", message: "Unauthorized" });
+    }
+
+    const contract = await Contract.findOne({
+      _id: req.params.id,
+      userId,
+    });
+
+    if (!contract) {
+      return res.status(404).json({ status: "ERROR", message: "Contract not found" });
+    }
+
+    if (contract.status !== "SIGNED") {
+      return res.status(400).json({ status: "ERROR", message: "Contract not signed yet" });
+    }
+
+    const html = buildDownloadableContractHtml(contract);
+
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="contract_${contract._id}.html"`
+    );
+
+    return res.send(html);
+  } catch (err) {
+    console.error("[downloadContractHtml] Error:", err);
+    return res.status(500).json({
+      status: "ERROR",
+      message: err?.message || "Server error",
+    });
   }
 });
 

@@ -1236,6 +1236,10 @@ body[data-page="contract"] {
   background: #2563eb;
 }
 
+.html-btn {
+  background: #0f766e;
+}
+
 @media print {
   body[data-page="contract"] {
     background: #ffffff;

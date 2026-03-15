@@ -389,6 +389,15 @@ function printFullContract() {
   window.print();
 }
 
+function downloadFullContractHtml() {
+  if (!contractId) {
+    showError("שגיאה: מזהה חוזה חסר");
+    return;
+  }
+
+  window.open(`/api/contracts/${encodeURIComponent(contractId)}/download-html`, "_blank");
+}
+
 function goBackToProperty() {
   const propertyId = currentContract?.propertyId;
   if (!propertyId) {
@@ -414,6 +423,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   el("agreeCheck")?.addEventListener("change", updateSignButtonState);
   el("signBtn")?.addEventListener("click", signContract);
   el("downloadBtn")?.addEventListener("click", downloadContract);
+  el("downloadHtmlBtn")?.addEventListener("click", downloadFullContractHtml);
   el("printContractBtn")?.addEventListener("click", printFullContract);
   el("backToPropertyBtn")?.addEventListener("click", goBackToProperty);
 });
