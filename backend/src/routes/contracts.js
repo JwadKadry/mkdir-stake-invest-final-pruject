@@ -7,7 +7,10 @@ const User = require("../models/User");
 const Property = require("../models/Property");
 const requireAuth = require("../middlewares/requireAuth");
 const { buildContractPdfBufferFromHtml } = require("../utils/contractPdfPlaywright");
-const { sendSignedContractNotification } = require("../services/mailer");
+const {
+  sendSignedContractNotification,
+  sendSignedContractToUser,
+} = require("../services/mailer");
 
 const router = express.Router();
 
@@ -510,6 +513,17 @@ router.post("/:id/sign", async (req, res) => {
         property,
         printableUrl,
       });
+
+      try {
+        await sendSignedContractToUser({
+          contract,
+          user,
+          property,
+          printableUrl,
+        });
+      } catch (userMailErr) {
+        console.error("[contractSign] user signed mail send failed:", userMailErr);
+      }
     } catch (mailErr) {
       console.error("[contractSign] signed mail send failed:", mailErr);
     }

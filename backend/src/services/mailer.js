@@ -118,8 +118,75 @@ async function sendSignedContractNotification({ contract, user, property, printa
   });
 }
 
+async function sendSignedContractToUser({ contract, user, property, printableUrl }) {
+  if (!user?.email) return;
+
+  const signedAt = contract?.signedDate
+    ? new Date(contract.signedDate).toLocaleString("he-IL")
+    : "";
+
+  const amount = Number(contract?.amount || 0).toLocaleString("he-IL");
+  const propertyValue = Number(contract?.propertyValue || 0).toLocaleString("he-IL");
+  const ownershipPercent = `${(Number(contract?.ownershipPercent || 0) * 100).toFixed(2)}%`;
+
+  const subject = `אישור חתימת חוזה | ${property?.title || "השקעה"}`;
+
+  const html = `
+    <div style="font-family:Arial,sans-serif;direction:rtl;text-align:right;line-height:1.8">
+      <h2>החוזה נחתם בהצלחה</h2>
+
+      <p>שלום ${contract?.signerName || user?.name || ""},</p>
+      <p>החוזה שלך נחתם ונשמר בהצלחה במערכת.</p>
+
+      <p><strong>מזהה חוזה:</strong> ${contract?._id || ""}</p>
+      <p><strong>נכס:</strong> ${property?.title || ""}</p>
+      <p><strong>עיר:</strong> ${property?.city || ""}</p>
+      <p><strong>שווי נכס:</strong> ₪ ${propertyValue}</p>
+      <p><strong>סכום השקעה:</strong> ₪ ${amount}</p>
+      <p><strong>אחוז בעלות:</strong> ${ownershipPercent}</p>
+      <p><strong>תאריך חתימה:</strong> ${signedAt}</p>
+
+      ${
+        printableUrl
+          ? `<p><a href="${printableUrl}" target="_blank" rel="noopener noreferrer">פתיחת החוזה המלא</a></p>`
+          : ""
+      }
+
+      <hr />
+      <p>תודה, צוות Stake</p>
+    </div>
+  `;
+
+  const text = `
+החוזה שלך נחתם ונשמר בהצלחה במערכת.
+
+מזהה חוזה: ${contract?._id || ""}
+נכס: ${property?.title || ""}
+עיר: ${property?.city || ""}
+שווי נכס: ₪ ${propertyValue}
+סכום השקעה: ₪ ${amount}
+אחוז בעלות: ${ownershipPercent}
+תאריך חתימה: ${signedAt}
+
+${printableUrl ? `קישור לחוזה: ${printableUrl}` : ""}
+
+תודה, צוות Stake
+  `.trim();
+
+  const transporter = createTransporter();
+
+  await transporter.sendMail({
+    from: process.env.MAIL_FROM || process.env.SMTP_USER,
+    to: user.email,
+    subject,
+    text,
+    html,
+  });
+}
+
 module.exports = {
   sendMail,
   sendSignedContractNotification,
+  sendSignedContractToUser,
 };
 
