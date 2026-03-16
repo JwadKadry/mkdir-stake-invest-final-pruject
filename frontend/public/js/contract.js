@@ -376,15 +376,6 @@ async function signContract() {
   }
 }
 
-function downloadContract() {
-  const errorEl = el("error");
-  if (errorEl) {
-    errorEl.style.display = "none";
-    errorEl.textContent = "";
-  }
-  return;
-}
-
 function printFullContract() {
   window.print();
 }
@@ -416,13 +407,18 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   await loadContract();
 
+  const errorEl = el("error");
+  if (errorEl) {
+    errorEl.style.display = "none";
+    errorEl.textContent = "";
+  }
+
   el("signerName")?.addEventListener("input", () => {
     updateSignButtonState();
     refreshContractPreview();
   });
   el("agreeCheck")?.addEventListener("change", updateSignButtonState);
   el("signBtn")?.addEventListener("click", signContract);
-  el("downloadBtn")?.addEventListener("click", downloadContract);
   el("openPrintableBtn")?.addEventListener("click", openPrintableContract);
   el("backToPropertyBtn")?.addEventListener("click", goBackToProperty);
 });
