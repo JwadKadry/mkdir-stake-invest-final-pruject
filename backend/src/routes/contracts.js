@@ -497,54 +497,54 @@ router.post("/:id/sign", async (req, res) => {
 
     await contract.save();
 
-    let user = null;
-    let property = null;
-
-    try {
-      user = await User.findById(contract.userId).lean();
-      property = await Property.findById(contract.propertyId).lean();
-
-      const baseUrl = process.env.APP_BASE_URL || `${req.protocol}://${req.get("host")}`;
-      const printableUrl = `${baseUrl}/api/contracts/${contract._id}/printable`;
-
-      await sendSignedContractNotification({
-        contract,
-        user,
-        property,
-        printableUrl,
-      });
-
-      try {
-        await sendSignedContractToUser({
-          contract,
-          user,
-          property,
-          printableUrl,
-        });
-      } catch (userMailErr) {
-        console.error("[contractSign] user signed mail send failed:", userMailErr);
-      }
-    } catch (mailErr) {
-      console.error("[contractSign] signed mail send failed:", mailErr);
-    }
-
-    let pdfReady = false;
-    try {
-      await ensurePdfForContract(contract);
-      pdfReady = true;
-    } catch (pdfErr) {
-      console.error("[signContract][pdf] Error:", pdfErr);
-    }
-
-    return res.json({
+    const responsePayload = {
       status: "OK",
-      contractId: String(contract._id),
-      propertyId: String(contract.propertyId),
-      pdfReady,
-      message: pdfReady
-        ? "Contract signed successfully"
-        : "Contract signed, but PDF generation failed",
-    });
+      data: {
+        id: String(contract._id),
+        status: contract.status,
+        signedDate: contract.signedDate,
+        signerName: contract.signerName,
+        signatureDataUrl: contract.signatureDataUrl || null,
+        contractSnapshotHtml: contract.contractSnapshotHtml || "",
+        contractSnapshotText: contract.contractSnapshotText || "",
+      },
+    };
+
+    res.json(responsePayload);
+
+    (async () => {
+      try {
+        const user = await User.findById(contract.userId).lean();
+        const property = await Property.findById(contract.propertyId).lean();
+        const baseUrl = process.env.APP_BASE_URL || `${req.protocol}://${req.get("host")}`;
+        const printableUrl = `${baseUrl}/api/contracts/${contract._id}/printable`;
+
+        try {
+          await sendSignedContractNotification({
+            contract,
+            user,
+            property,
+            printableUrl,
+          });
+        } catch (adminMailErr) {
+          console.error("[contractSign] admin signed mail send failed:", adminMailErr);
+        }
+
+        try {
+          await sendSignedContractToUser({
+            contract,
+            user,
+            property,
+            printableUrl,
+          });
+        } catch (userMailErr) {
+          console.error("[contractSign] user signed mail send failed:", userMailErr);
+        }
+      } catch (bgErr) {
+        console.error("[contractSign] background post-sign tasks failed:", bgErr);
+      }
+    })();
+    return;
   } catch (err) {
     console.error("[signContract] Error:", err);
     return res.status(500).json({ status: "ERROR", message: err?.message || "Server error" });
