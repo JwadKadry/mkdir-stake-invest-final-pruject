@@ -21,7 +21,8 @@ function createTransporter() {
   return nodemailer.createTransport({
     host,
     port,
-    secure: port === 465,
+    secure: false,
+    requireTLS: true,
     auth: {
       user,
       pass,
