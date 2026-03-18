@@ -7,10 +7,7 @@ const User = require("../models/User");
 const Property = require("../models/Property");
 const requireAuth = require("../middlewares/requireAuth");
 const { buildContractPdfBufferFromHtml } = require("../utils/contractPdfPlaywright");
-const {
-  sendSignedContractNotification,
-  sendSignedContractToUser,
-} = require("../services/mailer");
+const { sendSignedContractNotification } = require("../services/mailer");
 
 const router = express.Router();
 
@@ -516,32 +513,15 @@ router.post("/:id/sign", async (req, res) => {
       try {
         const user = await User.findById(contract.userId).lean();
         const property = await Property.findById(contract.propertyId).lean();
-        const baseUrl = process.env.APP_BASE_URL || `${req.protocol}://${req.get("host")}`;
-        const printableUrl = `${baseUrl}/api/contracts/${contract._id}/printable`;
 
-        try {
-          await sendSignedContractNotification({
-            contract,
-            user,
-            property,
-            printableUrl,
-          });
-        } catch (adminMailErr) {
-          console.error("[contractSign] admin signed mail send failed:", adminMailErr);
-        }
-
-        try {
-          await sendSignedContractToUser({
-            contract,
-            user,
-            property,
-            printableUrl,
-          });
-        } catch (userMailErr) {
-          console.error("[contractSign] user signed mail send failed:", userMailErr);
-        }
-      } catch (bgErr) {
-        console.error("[contractSign] background post-sign tasks failed:", bgErr);
+        await sendSignedContractNotification({
+          contract,
+          user,
+          property,
+          req,
+        });
+      } catch (err) {
+        console.error("[contractSign] admin signed mail send failed:", err);
       }
     })();
     return;

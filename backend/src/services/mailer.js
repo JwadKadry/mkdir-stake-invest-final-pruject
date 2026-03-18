@@ -1,4 +1,6 @@
-const nodemailer = require("nodemailer");
+const { Resend } = require("resend");
+
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 function getAdminRecipients() {
   const raw = process.env.CONTRACT_ADMIN_EMAILS || "";
@@ -8,186 +10,61 @@ function getAdminRecipients() {
     .filter(Boolean);
 }
 
-function createTransporter() {
-  const host = process.env.SMTP_HOST;
-  const port = Number(process.env.SMTP_PORT || 587);
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
-
-  if (!host || !port || !user || !pass) {
-    throw new Error("SMTP environment variables are missing");
-  }
-
-  return nodemailer.createTransport({
-    host,
-    port,
-    secure: false,
-    requireTLS: true,
-    auth: {
-      user,
-      pass,
-    },
-  });
+function getMailFrom() {
+  return process.env.MAIL_FROM || "onboarding@resend.dev";
 }
 
-async function sendMail({ to, subject, html, text }) {
-  const transporter = createTransporter();
-  const from = process.env.MAIL_FROM || process.env.SMTP_USER;
-  return transporter.sendMail({ from, to, subject, html, text });
+function buildPrintableUrl(contractId, req) {
+  const baseUrl = process.env.APP_BASE_URL || `${req.protocol}://${req.get("host")}`;
+  return `${baseUrl}/api/contracts/${contractId}/printable`;
 }
 
-function buildAdminContractEmail({ contract, user, property, printableUrl }) {
-  const signedAt = contract?.signedDate
-    ? new Date(contract.signedDate).toLocaleString("he-IL")
-    : "";
-
-  const amount = Number(contract?.amount || 0).toLocaleString("he-IL");
-  const propertyValue = Number(contract?.propertyValue || 0).toLocaleString("he-IL");
-  const ownershipPercent = `${(Number(contract?.ownershipPercent || 0) * 100).toFixed(2)}%`;
-
-  const subject = `חוזה חדש נחתם | ${property?.title || "נכס"} | ${contract?._id || ""}`;
-
-  const html = `
-    <div style="font-family:Arial,sans-serif;direction:rtl;text-align:right;line-height:1.8">
-      <h2>נחתם חוזה חדש במערכת</h2>
-
-      <p><strong>מזהה חוזה:</strong> ${contract?._id || ""}</p>
-      <p><strong>שם חותם:</strong> ${contract?.signerName || user?.name || ""}</p>
-      <p><strong>אימייל משתמש:</strong> ${user?.email || ""}</p>
-      <p><strong>נכס:</strong> ${property?.title || ""}</p>
-      <p><strong>עיר:</strong> ${property?.city || ""}</p>
-      <p><strong>שווי נכס:</strong> ₪ ${propertyValue}</p>
-      <p><strong>סכום השקעה:</strong> ₪ ${amount}</p>
-      <p><strong>אחוז בעלות:</strong> ${ownershipPercent}</p>
-      <p><strong>תאריך חתימה:</strong> ${signedAt}</p>
-      <p><strong>IP:</strong> ${contract?.signerIp || ""}</p>
-
-      ${
-        printableUrl
-          ? `<p><a href="${printableUrl}" target="_blank" rel="noopener noreferrer">פתיחת החוזה המלא להדפסה</a></p>`
-          : ""
-      }
-
-      <hr />
-      <p>הודעה זו נשלחה אוטומטית ממערכת Stake.</p>
-    </div>
-  `;
-
-  const text = `
-נחתם חוזה חדש במערכת
-
-מזהה חוזה: ${contract?._id || ""}
-שם חותם: ${contract?.signerName || user?.name || ""}
-אימייל משתמש: ${user?.email || ""}
-נכס: ${property?.title || ""}
-עיר: ${property?.city || ""}
-שווי נכס: ₪ ${propertyValue}
-סכום השקעה: ₪ ${amount}
-אחוז בעלות: ${ownershipPercent}
-תאריך חתימה: ${signedAt}
-IP: ${contract?.signerIp || ""}
-
-${printableUrl ? `קישור לחוזה: ${printableUrl}` : ""}
-
-הודעה זו נשלחה אוטומטית ממערכת Stake.
-  `.trim();
-
-  return { subject, html, text };
-}
-
-async function sendSignedContractNotification({ contract, user, property, printableUrl }) {
+async function sendSignedContractNotification({ contract, user, property, req }) {
   const recipients = getAdminRecipients();
   if (!recipients.length) {
-    console.warn("[mailer] CONTRACT_ADMIN_EMAILS is empty, skipping email");
+    console.warn("[mailer] CONTRACT_ADMIN_EMAILS is empty, skipping admin email");
     return;
   }
 
-  const transporter = createTransporter();
-  const { subject, html, text } = buildAdminContractEmail({
-    contract,
-    user,
-    property,
-    printableUrl,
-  });
+  const printableUrl = buildPrintableUrl(contract._id, req);
 
-  await transporter.sendMail({
-    from: process.env.MAIL_FROM || process.env.SMTP_USER,
-    to: recipients.join(", "),
-    subject,
-    text,
-    html,
+  await resend.emails.send({
+    from: getMailFrom(),
+    to: recipients,
+    subject: `נחתם חוזה חדש | ${property?.title || "נכס"} | ${contract._id}`,
+    html: `
+      <div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.8;text-align:right">
+        <h2>נחתם חוזה חדש במערכת</h2>
+        <p><strong>מזהה חוזה:</strong> ${contract._id}</p>
+        <p><strong>שם חותם:</strong> ${contract.signerName || user?.name || ""}</p>
+        <p><strong>אימייל משתמש:</strong> ${user?.email || ""}</p>
+        <p><strong>נכס:</strong> ${property?.title || ""}</p>
+        <p><strong>עיר:</strong> ${property?.city || ""}</p>
+        <p><strong>סכום השקעה:</strong> ₪ ${Number(contract.amount || 0).toLocaleString("he-IL")}</p>
+        <p><strong>תאריך חתימה:</strong> ${new Date(contract.signedDate).toLocaleString("he-IL")}</p>
+        <p><a href="${printableUrl}" target="_blank">פתיחת החוזה המלא</a></p>
+      </div>
+    `,
   });
 }
 
-async function sendSignedContractToUser({ contract, user, property, printableUrl }) {
-  if (!user?.email) return;
-
-  const signedAt = contract?.signedDate
-    ? new Date(contract.signedDate).toLocaleString("he-IL")
-    : "";
-
-  const amount = Number(contract?.amount || 0).toLocaleString("he-IL");
-  const propertyValue = Number(contract?.propertyValue || 0).toLocaleString("he-IL");
-  const ownershipPercent = `${(Number(contract?.ownershipPercent || 0) * 100).toFixed(2)}%`;
-
-  const subject = `אישור חתימת חוזה | ${property?.title || "השקעה"}`;
-
-  const html = `
-    <div style="font-family:Arial,sans-serif;direction:rtl;text-align:right;line-height:1.8">
-      <h2>החוזה נחתם בהצלחה</h2>
-
-      <p>שלום ${contract?.signerName || user?.name || ""},</p>
-      <p>החוזה שלך נחתם ונשמר בהצלחה במערכת.</p>
-
-      <p><strong>מזהה חוזה:</strong> ${contract?._id || ""}</p>
-      <p><strong>נכס:</strong> ${property?.title || ""}</p>
-      <p><strong>עיר:</strong> ${property?.city || ""}</p>
-      <p><strong>שווי נכס:</strong> ₪ ${propertyValue}</p>
-      <p><strong>סכום השקעה:</strong> ₪ ${amount}</p>
-      <p><strong>אחוז בעלות:</strong> ${ownershipPercent}</p>
-      <p><strong>תאריך חתימה:</strong> ${signedAt}</p>
-
-      ${
-        printableUrl
-          ? `<p><a href="${printableUrl}" target="_blank" rel="noopener noreferrer">פתיחת החוזה המלא</a></p>`
-          : ""
-      }
-
-      <hr />
-      <p>תודה, צוות Stake</p>
-    </div>
-  `;
-
-  const text = `
-החוזה שלך נחתם ונשמר בהצלחה במערכת.
-
-מזהה חוזה: ${contract?._id || ""}
-נכס: ${property?.title || ""}
-עיר: ${property?.city || ""}
-שווי נכס: ₪ ${propertyValue}
-סכום השקעה: ₪ ${amount}
-אחוז בעלות: ${ownershipPercent}
-תאריך חתימה: ${signedAt}
-
-${printableUrl ? `קישור לחוזה: ${printableUrl}` : ""}
-
-תודה, צוות Stake
-  `.trim();
-
-  const transporter = createTransporter();
-
-  await transporter.sendMail({
-    from: process.env.MAIL_FROM || process.env.SMTP_USER,
-    to: user.email,
-    subject,
-    text,
-    html,
+async function sendResetPasswordEmail({ to, resetUrl }) {
+  await resend.emails.send({
+    from: getMailFrom(),
+    to,
+    subject: "איפוס סיסמה - Stake",
+    html: `
+      <div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.8;text-align:right">
+        <h2>איפוס סיסמה</h2>
+        <p>לחץ על הקישור הבא כדי לאפס את הסיסמה:</p>
+        <p><a href="${resetUrl}" target="_blank">${resetUrl}</a></p>
+      </div>
+    `,
   });
 }
 
 module.exports = {
-  sendMail,
   sendSignedContractNotification,
-  sendSignedContractToUser,
+  sendResetPasswordEmail,
 };
 

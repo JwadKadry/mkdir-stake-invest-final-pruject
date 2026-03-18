@@ -2,7 +2,7 @@ const express = require("express");
 const bcrypt = require("bcrypt");
 const crypto = require("crypto");
 const User = require("../models/User");
-const { sendMail } = require("../services/mailer");
+const { sendResetPasswordEmail } = require("../services/mailer");
 
 const router = express.Router();
 
@@ -237,21 +237,16 @@ router.post("/forgot-password", async (req, res) => {
     await user.save();
 
     const base = process.env.FRONTEND_BASE_URL || "http://localhost:5000";
-    const resetLink = `${base}/reset-password.html?token=${rawToken}&email=${encodeURIComponent(user.email)}`;
+    const resetUrl = `${base}/reset-password.html?token=${rawToken}&email=${encodeURIComponent(user.email)}`;
 
-    await sendMail({
-      to: user.email,
-      subject: "Reset your password",
-      text: `Reset your password using this link (valid 15 minutes): ${resetLink}`,
-      html: `
-        <div style="font-family:Arial;line-height:1.6">
-          <h2>Password reset</h2>
-          <p>Click the button to reset your password (valid for 15 minutes):</p>
-          <p><a href="${resetLink}" style="display:inline-block;padding:10px 16px;background:#111;color:#fff;text-decoration:none;border-radius:8px">Reset Password</a></p>
-          <p>If you didn't request this, you can ignore this email.</p>
-        </div>
-      `,
-    });
+    try {
+      await sendResetPasswordEmail({
+        to: user.email,
+        resetUrl,
+      });
+    } catch (mailErr) {
+      console.error("[forgotPassword] mail failed:", mailErr);
+    }
 
     return res.json({ status: "OK" });
   } catch (err) {
