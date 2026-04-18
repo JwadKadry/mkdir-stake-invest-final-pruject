@@ -19,6 +19,45 @@ const MULTI_UNIT_TYPES = [
   "APARTMENT", // Can be multi-unit building
 ];
 
+const PROPERTY_IMAGES = [
+  "/images/new_image/property1.jpg",
+  "/images/new_image/property2.jpg",
+  "/images/new_image/property3.jpg",
+  "/images/new_image/property4.jpg",
+  "/images/new_image/property5.jpg",
+  "/images/new_image/property6.jpg",
+  "/images/new_image/property7.jpg",
+  "/images/new_image/property8.png",
+  "/images/new_image/property9.jpg",
+];
+
+function getImageByPropertyId(propertyId) {
+  const idString = String(propertyId || "");
+  let sum = 0;
+
+  for (let i = 0; i < idString.length; i++) {
+    sum += idString.charCodeAt(i);
+  }
+
+  return PROPERTY_IMAGES[sum % PROPERTY_IMAGES.length] || "";
+}
+
+function normalizePropertyDetails(property) {
+  const resolvedType = property?.propertyType || property?.type || "";
+  const resolvedYearBuilt = property?.yearBuilt || property?.buildYear || null;
+  const resolvedImage =
+    property?.imageUrl ||
+    property?.image ||
+    getImageByPropertyId(property?._id || property?.id || propertyId);
+
+  return {
+    ...property,
+    propertyType: resolvedType,
+    yearBuilt: resolvedYearBuilt,
+    imageUrl: resolvedImage,
+  };
+}
+
 function classifyPropertyType(propertyType) {
   const type = (propertyType || "").toUpperCase().trim();
   
@@ -554,6 +593,8 @@ function setTextEl(id, text) {
 
 // Render property details to UI
 function renderPropertyDetails(property) {
+  property = normalizePropertyDetails(property);
+
   // Basic info
   const titleEl = document.getElementById("title");
   const subtitleEl = document.getElementById("subtitle");
@@ -576,18 +617,22 @@ function renderPropertyDetails(property) {
     }
   }
   
-  if (heroImgEl && property?.imageUrl) {
-    heroImgEl.src = property.imageUrl;
+  if (heroImgEl) {
+    heroImgEl.src = property?.imageUrl || getImageByPropertyId(property?._id || property?.id || propertyId);
     heroImgEl.alt = property?.title || "Property";
+    heroImgEl.onerror = () => {
+      heroImgEl.onerror = null;
+      heroImgEl.src = "/images/new_image/property1.jpg";
+    };
   }
   
   // Classify property type
-  const { isSingleUnit, isMultiUnit } = classifyPropertyType(property?.propertyType);
+  const { isSingleUnit, isMultiUnit } = classifyPropertyType(property?.propertyType || property?.type);
   
   // KPIs - always shown
   setTextEl("city", property?.city || "—");
-  setTextEl("type", property?.propertyType || "—");
-  setTextEl("yearBuilt", property?.yearBuilt ?? "—");
+  setTextEl("type", property?.propertyType || property?.type || "—");
+  setTextEl("yearBuilt", property?.yearBuilt ?? property?.buildYear ?? "—");
   
   // ✅ Price in ₪ (ILS) for Israeli properties
   // ✅ Price in ₪ (ILS) for Israeli properties

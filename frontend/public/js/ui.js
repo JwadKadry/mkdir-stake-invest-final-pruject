@@ -73,6 +73,28 @@ function seededPercent(seed) {
 
 // Placeholder image URL for fallback
 const PLACEHOLDER_IMAGE = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='700'%3E%3Crect fill='%23e9eef6' width='1200' height='700'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='24' fill='%2364748b'%3ENo Image%3C/text%3E%3C/svg%3E";
+const PROPERTY_IMAGES = [
+  "/images/new_image/property1.jpg",
+  "/images/new_image/property2.jpg",
+  "/images/new_image/property3.jpg",
+  "/images/new_image/property4.jpg",
+  "/images/new_image/property5.jpg",
+  "/images/new_image/property6.jpg",
+  "/images/new_image/property7.jpg",
+  "/images/new_image/property8.png",
+  "/images/new_image/property9.jpg",
+];
+
+function getImageByPropertyId(propertyId) {
+  const idString = String(propertyId || "");
+  let sum = 0;
+
+  for (let i = 0; i < idString.length; i++) {
+    sum += idString.charCodeAt(i);
+  }
+
+  return PROPERTY_IMAGES[sum % PROPERTY_IMAGES.length] || PLACEHOLDER_IMAGE;
+}
 
 /**
  * Normalize property fields to handle both old and new API field names
@@ -81,6 +103,7 @@ const PLACEHOLDER_IMAGE = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/20
 function normalizeProperty(p) {
   if (!p || typeof p !== "object") {
     return {
+      _id: "",
       id: "",
       title: "Property",
       addressOneLine: "",
@@ -108,7 +131,8 @@ function normalizeProperty(p) {
   return {
     ...p,
     // ✅ Safe ID with multiple fallbacks
-    id: safeStr(p.id) || safeStr(p.attomId) || safeStr(p.identifier?.attomId) || "",
+    _id: safeStr(p._id),
+    id: safeStr(p._id) || safeStr(p.id) || safeStr(p.attomId) || safeStr(p.identifier?.attomId) || "",
     // ✅ Safe title with fallbacks
     title: safeStr(p.title) || safeStr(p.addressOneLine) || "Property",
     addressOneLine: safeStr(p.addressOneLine) || safeStr(p.title) || "",
@@ -127,8 +151,8 @@ function normalizeProperty(p) {
     yearBuilt: safeNum(p.yearBuilt),
     price: safeNum(p.price),
     fundedPercent: safeNum(p.fundedPercent) ?? 0,
-    // ✅ Safe image URL
-    imageUrl: safeStr(p.imageUrl) || PLACEHOLDER_IMAGE,
+    // ✅ Stable image fallback by property id
+    imageUrl: safeStr(p.imageUrl) || getImageByPropertyId(safeStr(p._id) || safeStr(p.id) || safeStr(p.attomId)),
   };
 }
 
@@ -285,7 +309,15 @@ export async function renderResults(properties) {
       btn.textContent = "פרטים";
       
       // ✅ Get ID with multiple fallbacks and store it immediately
-      const propertyId = p.id || p.attomId || rawP?.id || rawP?.attomId || rawP?.identifier?.attomId || "";
+      const propertyId =
+        p._id ||
+        p.id ||
+        p.attomId ||
+        rawP?._id ||
+        rawP?.id ||
+        rawP?.attomId ||
+        rawP?.identifier?.attomId ||
+        "";
       
       if (!propertyId) {
         console.warn("[renderResults] Missing ID for property:", { p, rawP });

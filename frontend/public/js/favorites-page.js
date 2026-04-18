@@ -1,5 +1,28 @@
 // favorites-page.js - Favorites page functionality
 
+const PROPERTY_IMAGES = [
+  "/images/new_image/property1.jpg",
+  "/images/new_image/property2.jpg",
+  "/images/new_image/property3.jpg",
+  "/images/new_image/property4.jpg",
+  "/images/new_image/property5.jpg",
+  "/images/new_image/property6.jpg",
+  "/images/new_image/property7.jpg",
+  "/images/new_image/property8.png",
+  "/images/new_image/property9.jpg",
+];
+
+function getImageByPropertyId(propertyId) {
+  const idString = String(propertyId || "");
+  let sum = 0;
+
+  for (let i = 0; i < idString.length; i++) {
+    sum += idString.charCodeAt(i);
+  }
+
+  return PROPERTY_IMAGES[sum % PROPERTY_IMAGES.length] || "";
+}
+
 // Load favorites
 async function loadFavorites() {
   const resp = await fetch("/api/favorites", {
@@ -48,11 +71,12 @@ function renderFavorites(favorites) {
     head.className = "card-head";
 
     // Property image if available
-    if (fav.imageUrl) {
+    const imageUrl = fav.imageUrl || getImageByPropertyId(fav.propertyId || fav.id || fav._id);
+    if (imageUrl) {
       const imgWrap = document.createElement("div");
       imgWrap.style.cssText = "width:100%;height:200px;overflow:hidden;border-radius:8px;margin-bottom:12px;background:#f3f4f6";
       const img = document.createElement("img");
-      img.src = fav.imageUrl;
+      img.src = imageUrl;
       img.style.cssText = "width:100%;height:100%;object-fit:cover";
       img.alt = fav.title || "Property";
       img.onerror = () => { imgWrap.style.display = "none"; };
