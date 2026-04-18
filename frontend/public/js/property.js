@@ -33,13 +33,13 @@ const PROPERTY_IMAGES = [
 
 function getImageByPropertyId(propertyId) {
   const idString = String(propertyId || "");
-  let sum = 0;
+  let h = 0;
 
   for (let i = 0; i < idString.length; i++) {
-    sum += idString.charCodeAt(i);
+    h = (h * 31 + idString.charCodeAt(i)) >>> 0;
   }
 
-  return PROPERTY_IMAGES[sum % PROPERTY_IMAGES.length] || "";
+  return PROPERTY_IMAGES[h % PROPERTY_IMAGES.length] || PROPERTY_IMAGES[0];
 }
 
 function normalizePropertyDetails(property) {
@@ -618,11 +618,12 @@ function renderPropertyDetails(property) {
   }
   
   if (heroImgEl) {
-    heroImgEl.src = property?.imageUrl || getImageByPropertyId(property?._id || property?.id || propertyId);
+    const fallbackImage = getImageByPropertyId(property?._id || property?.id || propertyId);
+    heroImgEl.src = property?.imageUrl || fallbackImage;
     heroImgEl.alt = property?.title || "Property";
     heroImgEl.onerror = () => {
       heroImgEl.onerror = null;
-      heroImgEl.src = "/images/new_image/property1.jpg";
+      heroImgEl.src = fallbackImage;
     };
   }
   

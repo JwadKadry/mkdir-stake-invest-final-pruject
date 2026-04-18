@@ -87,13 +87,13 @@ const PROPERTY_IMAGES = [
 
 function getImageByPropertyId(propertyId) {
   const idString = String(propertyId || "");
-  let sum = 0;
+  let h = 0;
 
   for (let i = 0; i < idString.length; i++) {
-    sum += idString.charCodeAt(i);
+    h = (h * 31 + idString.charCodeAt(i)) >>> 0;
   }
 
-  return PROPERTY_IMAGES[sum % PROPERTY_IMAGES.length] || PLACEHOLDER_IMAGE;
+  return PROPERTY_IMAGES[h % PROPERTY_IMAGES.length] || PROPERTY_IMAGES[0];
 }
 
 /**
@@ -120,6 +120,7 @@ function normalizeProperty(p) {
       yearBuilt: null,
       price: null,
       imageUrl: "",
+      fallbackImage: PROPERTY_IMAGES[0],
       fundedPercent: 0,
     };
   }
@@ -151,8 +152,10 @@ function normalizeProperty(p) {
     yearBuilt: safeNum(p.yearBuilt),
     price: safeNum(p.price),
     fundedPercent: safeNum(p.fundedPercent) ?? 0,
-    // ✅ Stable image fallback by property id
-    imageUrl: safeStr(p.imageUrl) || getImageByPropertyId(safeStr(p._id) || safeStr(p.id) || safeStr(p.attomId)),
+    imageUrl: safeStr(p.imageUrl),
+    fallbackImage: getImageByPropertyId(
+      p?._id || p?.id || p?.attomId || p?.identifier?.attomId || ""
+    ),
   };
 }
 
@@ -195,8 +198,14 @@ export async function renderResults(properties) {
       img.loading = "lazy";
       img.decoding = "async";
       img.alt = p.title || "Property";
-      img.src = p.imageUrl || PLACEHOLDER_IMAGE;
-      img.onerror = () => { img.src = PLACEHOLDER_IMAGE; };
+      const fallbackImage = getImageByPropertyId(
+        p._id || p.id || p.attomId || rawP?._id || rawP?.id || rawP?.attomId
+      );
+      img.src = p.imageUrl || p.fallbackImage || fallbackImage;
+      img.onerror = () => {
+        img.onerror = null;
+        img.src = p.fallbackImage || fallbackImage;
+      };
 
       const badges = document.createElement("div");
       badges.className = "badges";

@@ -14,13 +14,13 @@ const PROPERTY_IMAGES = [
 
 function getImageByPropertyId(propertyId) {
   const idString = String(propertyId || "");
-  let sum = 0;
+  let h = 0;
 
   for (let i = 0; i < idString.length; i++) {
-    sum += idString.charCodeAt(i);
+    h = (h * 31 + idString.charCodeAt(i)) >>> 0;
   }
 
-  return PROPERTY_IMAGES[sum % PROPERTY_IMAGES.length] || "";
+  return PROPERTY_IMAGES[h % PROPERTY_IMAGES.length] || PROPERTY_IMAGES[0];
 }
 
 // Load favorites
@@ -71,7 +71,8 @@ function renderFavorites(favorites) {
     head.className = "card-head";
 
     // Property image if available
-    const imageUrl = fav.imageUrl || getImageByPropertyId(fav.propertyId || fav.id || fav._id);
+    const fallbackImage = getImageByPropertyId(fav.propertyId || fav.id || fav._id);
+    const imageUrl = fav.imageUrl || fallbackImage;
     if (imageUrl) {
       const imgWrap = document.createElement("div");
       imgWrap.style.cssText = "width:100%;height:200px;overflow:hidden;border-radius:8px;margin-bottom:12px;background:#f3f4f6";
@@ -79,7 +80,10 @@ function renderFavorites(favorites) {
       img.src = imageUrl;
       img.style.cssText = "width:100%;height:100%;object-fit:cover";
       img.alt = fav.title || "Property";
-      img.onerror = () => { imgWrap.style.display = "none"; };
+      img.onerror = () => {
+        img.onerror = null;
+        img.src = fallbackImage;
+      };
       imgWrap.appendChild(img);
       head.appendChild(imgWrap);
     }
