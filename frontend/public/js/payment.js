@@ -6,7 +6,6 @@ const payBtn = document.getElementById("payBtn");
 const cardRadio = document.getElementById("cardMethod");
 const paypalRadio = document.getElementById("paypalMethod");
 const demoRadio = document.getElementById("demoMethod");
-const demoMethodWrapper = document.getElementById("demoMethodWrapper");
 const paymentMethods = document.querySelectorAll(".payment-method");
 let currentInvestmentId = "";
 
@@ -140,20 +139,6 @@ document.getElementById("backBtn")?.addEventListener("click", (e) => {
     document.getElementById("amount").textContent = formatMoney(amount);
     document.getElementById("fee").textContent = formatMoney(fee);
     document.getElementById("total").textContent = formatMoney(total);
-
-    const meRes = await fetch("/api/auth/me", {
-      credentials: "include",
-    });
-    const meData = await meRes.json().catch(() => ({}));
-    const canUseDemo = Boolean(meData?.loggedIn && meData?.isAdmin);
-
-    if (demoMethodWrapper) {
-      demoMethodWrapper.hidden = !canUseDemo;
-    }
-
-    if (!canUseDemo && demoRadio?.checked) {
-      cardRadio.checked = true;
-    }
 
     syncPaymentMethodSelection();
 

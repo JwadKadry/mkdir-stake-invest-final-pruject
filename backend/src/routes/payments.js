@@ -1,7 +1,6 @@
 const express = require("express");
 const Investment = require("../models/Investment");
 const requireAuth = require("../middlewares/requireAuth");
-const requireAdmin = require("../middlewares/requireAdmin");
 const { finalizeInvestmentPayment } = require("../services/investmentPayment.service");
 
 const router = express.Router();
@@ -156,7 +155,7 @@ router.post("/capture-order", async (req, res) => {
   }
 });
 
-router.post("/demo-confirm", requireAdmin, async (req, res) => {
+router.post("/demo-confirm", async (req, res) => {
   try {
     const { investmentId } = req.body || {};
     const userId = req.user?._id || req.user?.id;
