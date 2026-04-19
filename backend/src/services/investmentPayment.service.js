@@ -116,6 +116,7 @@ async function finalizeInvestmentPayment({
   paymentMethod = "card",
   paymentProvider = paymentMethod,
   paymentOrderId = null,
+  isDemoPayment = false,
 }) {
   const session = await mongoose.startSession();
 
@@ -160,6 +161,7 @@ async function finalizeInvestmentPayment({
     investment.paymentProvider = paymentProvider;
     investment.paymentOrderId = paymentOrderId;
     investment.paymentCapturedAt = new Date();
+    investment.isDemoPayment = Boolean(isDemoPayment);
     investment.status = "ACTIVE";
     investment.paidAt = new Date();
     await investment.save({ session });

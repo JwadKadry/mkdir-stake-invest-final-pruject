@@ -23,6 +23,7 @@ const InvestmentSchema = new mongoose.Schema(
     paymentProvider: { type: String, default: null },
     paymentOrderId: { type: String, default: null },
     paymentCapturedAt: { type: Date, default: null },
+    isDemoPayment: { type: Boolean, default: false },
 
     status: { type: String, enum: ["PENDING_PAYMENT", "ACTIVE", "CANCEL_REQUESTED", "CANCELED"], default: "PENDING_PAYMENT" },
     refundAmount: { type: Number, default: 0 },

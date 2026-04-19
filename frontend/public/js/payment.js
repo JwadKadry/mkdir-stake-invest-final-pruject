@@ -5,7 +5,10 @@ const payBtn = document.getElementById("payBtn");
 
 const cardRadio = document.getElementById("cardMethod");
 const paypalRadio = document.getElementById("paypalMethod");
+const demoRadio = document.getElementById("demoMethod");
+const demoMethodWrapper = document.getElementById("demoMethodWrapper");
 const paymentMethods = document.querySelectorAll(".payment-method");
+let currentInvestmentId = "";
 
 function showError(msg) {
   const errorEl = document.getElementById("error");
@@ -41,6 +44,7 @@ function syncPaymentMethodSelection() {
 function togglePaymentMethodUI() {
   const isCard = !!cardRadio?.checked;
   const isPaypal = !!paypalRadio?.checked;
+  const isDemo = !!demoRadio?.checked;
 
   if (cardFieldsWrapper) {
     cardFieldsWrapper.style.display = isCard ? "block" : "none";
@@ -50,12 +54,21 @@ function togglePaymentMethodUI() {
     paypalButtonsContainer.style.display = isPaypal ? "block" : "none";
   }
 
+  if (payBtn) {
+    payBtn.style.display = isDemo ? "block" : "none";
+    payBtn.textContent = isDemo ? "אשר השקעת דמו" : "אשר תשלום";
+    payBtn.disabled = false;
+  }
+
   paymentMethods.forEach((item) => item.classList.remove("selected"));
   if (isCard) {
     document.querySelector('.payment-method[data-method="card"]')?.classList.add("selected");
   }
   if (isPaypal) {
     document.querySelector('.payment-method[data-method="paypal"]')?.classList.add("selected");
+  }
+  if (isDemo) {
+    document.querySelector('.payment-method[data-method="demo"]')?.classList.add("selected");
   }
 }
 
@@ -85,6 +98,22 @@ async function capturePayPalOrder(orderID, investmentId) {
   return data;
 }
 
+async function confirmDemoPayment(investmentId) {
+  const res = await fetch("/api/payments/demo-confirm", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ investmentId }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || data.message || "Failed to confirm demo payment");
+  }
+
+  return data;
+}
+
 document.getElementById("backBtn")?.addEventListener("click", (e) => {
   e.preventDefault();
   window.history.back();
@@ -95,6 +124,7 @@ document.getElementById("backBtn")?.addEventListener("click", (e) => {
     const params = new URLSearchParams(window.location.search);
     const investmentId = params.get("investmentId");
     if (!investmentId) throw new Error("Missing investmentId");
+    currentInvestmentId = investmentId;
 
     const invRes = await fetch(`/api/investments/${investmentId}`, {
       credentials: "include",
@@ -111,35 +141,44 @@ document.getElementById("backBtn")?.addEventListener("click", (e) => {
     document.getElementById("fee").textContent = formatMoney(fee);
     document.getElementById("total").textContent = formatMoney(total);
 
-    if (payBtn) {
-      payBtn.disabled = true;
-      payBtn.textContent = "בחר אמצעי תשלום למטה";
+    const meRes = await fetch("/api/auth/me", {
+      credentials: "include",
+    });
+    const meData = await meRes.json().catch(() => ({}));
+    const canUseDemo = Boolean(meData?.loggedIn && meData?.isAdmin);
+
+    if (demoMethodWrapper) {
+      demoMethodWrapper.hidden = !canUseDemo;
     }
 
-    if (!window.paypal) {
-      throw new Error("PayPal SDK not loaded");
+    if (!canUseDemo && demoRadio?.checked) {
+      cardRadio.checked = true;
     }
 
     syncPaymentMethodSelection();
 
-    window.paypal.Buttons({
-      async createOrder() {
-        return createPayPalOrder(investmentId, amount);
-      },
-      async onApprove(data) {
-        const capture = await capturePayPalOrder(data.orderID, investmentId);
-        window.location.href = `/contract.html?contractId=${capture.contractId}`;
-      },
-      onCancel() {
-        console.log("PayPal payment cancelled by user");
-      },
-      onError(err) {
-        console.error("PayPal button error:", err);
-        alert("אירעה שגיאה בתשלום דרך PayPal.");
-      },
-    }).render("#paypal-button-container");
+    if (window.paypal?.Buttons) {
+      window.paypal.Buttons({
+        async createOrder() {
+          return createPayPalOrder(investmentId, amount);
+        },
+        async onApprove(data) {
+          const capture = await capturePayPalOrder(data.orderID, investmentId);
+          window.location.href = `/contract.html?contractId=${capture.contractId}`;
+        },
+        onCancel() {
+          console.log("PayPal payment cancelled by user");
+        },
+        onError(err) {
+          console.error("PayPal button error:", err);
+          alert("אירעה שגיאה בתשלום דרך PayPal.");
+        },
+      }).render("#paypal-button-container");
+    } else {
+      console.warn("PayPal Buttons SDK not loaded");
+    }
 
-    if (window.paypal.CardFields) {
+    if (window.paypal?.CardFields) {
       const cardField = window.paypal.CardFields({
         createOrder: () => createPayPalOrder(investmentId, amount),
         async onApprove(data) {
@@ -187,10 +226,29 @@ document.getElementById("backBtn")?.addEventListener("click", (e) => {
       } else {
         console.warn("Card fields are not eligible for this PayPal app/account.");
       }
+    } else {
+      console.warn("PayPal CardFields SDK not loaded");
     }
+
+    payBtn?.addEventListener("click", async () => {
+      if (!demoRadio?.checked || !currentInvestmentId) return;
+
+      try {
+        hideError();
+        payBtn.disabled = true;
+        const result = await confirmDemoPayment(currentInvestmentId);
+        window.location.href = `/contract.html?contractId=${result.contractId}`;
+      } catch (err) {
+        console.error("Demo payment error:", err);
+        showError(err.message || "שגיאה באישור תשלום דמו");
+      } finally {
+        payBtn.disabled = false;
+      }
+    });
 
     cardRadio?.addEventListener("change", togglePaymentMethodUI);
     paypalRadio?.addEventListener("change", togglePaymentMethodUI);
+    demoRadio?.addEventListener("change", togglePaymentMethodUI);
     togglePaymentMethodUI();
   } catch (err) {
     console.error("Payment init error:", err);

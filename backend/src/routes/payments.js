@@ -1,6 +1,7 @@
 const express = require("express");
 const Investment = require("../models/Investment");
 const requireAuth = require("../middlewares/requireAuth");
+const requireAdmin = require("../middlewares/requireAdmin");
 const { finalizeInvestmentPayment } = require("../services/investmentPayment.service");
 
 const router = express.Router();
@@ -151,6 +152,48 @@ router.post("/capture-order", async (req, res) => {
     console.error("capture-order error:", err);
     return res.status(err.statusCode || 500).json({
       error: err.statusCode === 404 ? "Investment not found" : "Internal server error",
+    });
+  }
+});
+
+router.post("/demo-confirm", requireAdmin, async (req, res) => {
+  try {
+    const { investmentId } = req.body || {};
+    const userId = req.user?._id || req.user?.id;
+
+    if (!investmentId) {
+      return res.status(400).json({ error: "investmentId is required" });
+    }
+
+    const investment = await Investment.findOne({ _id: investmentId, userId });
+    if (!investment) {
+      return res.status(404).json({ error: "Investment not found" });
+    }
+
+    const { investment: updatedInvestment, contract, updatedProperty } = await finalizeInvestmentPayment({
+      investmentId,
+      userId,
+      paymentMethod: "demo",
+      paymentProvider: "demo",
+      paymentOrderId: `demo:${investmentId}`,
+      isDemoPayment: true,
+    });
+
+    emitPropertyInvestmentUpdated(req.app.locals.io, updatedProperty);
+
+    return res.json({
+      success: true,
+      investmentId: updatedInvestment._id,
+      contractId: contract._id,
+      isDemoPayment: true,
+    });
+  } catch (err) {
+    console.error("demo-confirm error:", err);
+    return res.status(err.statusCode || 500).json({
+      error: err?.message || "Internal server error",
+      remaining: err?.remaining,
+      targetAmount: err?.targetAmount,
+      totalInvested: err?.totalInvested,
     });
   }
 });
