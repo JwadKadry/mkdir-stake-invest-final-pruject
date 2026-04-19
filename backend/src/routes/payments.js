@@ -7,6 +7,21 @@ const router = express.Router();
 
 router.use(requireAuth);
 
+function emitPropertyInvestmentUpdated(io, updatedProperty) {
+  if (!io || !updatedProperty?._id) return;
+
+  const propertyId = String(updatedProperty._id);
+  const investedAmount = Number(updatedProperty.investedAmount || 0);
+  const targetAmount = Number(updatedProperty.targetAmount || 0);
+
+  io.to(`property:${propertyId}`).emit("propertyInvestmentUpdated", {
+    propertyId,
+    investedAmount,
+    targetAmount,
+    remainingAmount: Math.max(0, targetAmount - investedAmount),
+  });
+}
+
 async function getPayPalAccessToken() {
   const auth = Buffer.from(
     `${process.env.PAYPAL_CLIENT_ID}:${process.env.PAYPAL_CLIENT_SECRET}`
@@ -116,13 +131,15 @@ router.post("/capture-order", async (req, res) => {
       });
     }
 
-    const { investment, contract } = await finalizeInvestmentPayment({
+    const { investment, contract, updatedProperty } = await finalizeInvestmentPayment({
       investmentId,
       userId,
       paymentMethod: "paypal",
       paymentProvider: "paypal",
       paymentOrderId: orderID,
     });
+
+    emitPropertyInvestmentUpdated(req.app.locals.io, updatedProperty);
 
     return res.json({
       success: true,

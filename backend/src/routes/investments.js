@@ -8,6 +8,21 @@ const { finalizeInvestmentPayment } = require("../services/investmentPayment.ser
 
 const router = express.Router();
 
+function emitPropertyInvestmentUpdated(io, updatedProperty) {
+  if (!io || !updatedProperty?._id) return;
+
+  const propertyId = String(updatedProperty._id);
+  const investedAmount = Number(updatedProperty.investedAmount || 0);
+  const targetAmount = Number(updatedProperty.targetAmount || 0);
+
+  io.to(`property:${propertyId}`).emit("propertyInvestmentUpdated", {
+    propertyId,
+    investedAmount,
+    targetAmount,
+    remainingAmount: Math.max(0, targetAmount - investedAmount),
+  });
+}
+
 // Helper: Normalize investment snapshot fields
 function normalizeInvestmentSnapshot(inv) {
   const title = inv.propertyTitle || inv.title || inv.snapshot?.title || null;
@@ -304,12 +319,14 @@ router.post("/:id/pay", async (req, res) => {
 
     const { id } = req.params;
     const { paymentMethod } = req.body;
-    const { investment: inv, contract } = await finalizeInvestmentPayment({
+    const { investment: inv, contract, updatedProperty } = await finalizeInvestmentPayment({
       investmentId: id,
       userId,
       paymentMethod: paymentMethod || "card",
       paymentProvider: paymentMethod || "card",
     });
+
+    emitPropertyInvestmentUpdated(req.app.locals.io, updatedProperty);
 
     return res.json({ 
       status: "OK", 
@@ -336,12 +353,14 @@ router.post("/:id/confirm", async (req, res) => {
 
     const { id } = req.params;
     const { paymentMethod } = req.body;
-    const { investment: inv, contract } = await finalizeInvestmentPayment({
+    const { investment: inv, contract, updatedProperty } = await finalizeInvestmentPayment({
       investmentId: id,
       userId,
       paymentMethod: paymentMethod || "card",
       paymentProvider: paymentMethod || "card",
     });
+
+    emitPropertyInvestmentUpdated(req.app.locals.io, updatedProperty);
 
     return res.json({ 
       status: "OK", 

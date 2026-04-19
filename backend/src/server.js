@@ -1,5 +1,8 @@
 require("dotenv").config();
 
+const http = require("http");
+const { Server } = require("socket.io");
+
 const app = require("./app");
 const connectDB = require("./config/db");
 
@@ -9,7 +12,31 @@ async function startServer() {
   try {
     await connectDB(); // ✅ חובה
 
-    app.listen(PORT, () => {
+    const server = http.createServer(app);
+    const io = new Server(server, {
+      cors: {
+        origin: true,
+        credentials: true,
+      },
+    });
+
+    app.locals.io = io;
+
+    io.on("connection", (socket) => {
+      socket.on("joinProperty", (propertyId) => {
+        const roomPropertyId = String(propertyId || "").trim();
+        if (!roomPropertyId) return;
+        socket.join(`property:${roomPropertyId}`);
+      });
+
+      socket.on("leaveProperty", (propertyId) => {
+        const roomPropertyId = String(propertyId || "").trim();
+        if (!roomPropertyId) return;
+        socket.leave(`property:${roomPropertyId}`);
+      });
+    });
+
+    server.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
     });
   } catch (error) {

@@ -101,6 +101,7 @@ async function loadPropertyFromApi() {
 // טעינת הנכס מיד כשהדף נטען
 let p = null;
 let cachedInvs = [];
+let propertySocket = null;
 loadPropertyFromApi().then((property) => {
   if (property) {
     p = property;
@@ -459,6 +460,42 @@ function renderFundingProgress(property) {
   }
 }
 
+function initPropertySocket(roomPropertyId) {
+  if (propertySocket || typeof window === "undefined" || typeof window.io !== "function") {
+    return;
+  }
+
+  propertySocket = window.io();
+
+  propertySocket.on("connect", () => {
+    propertySocket.emit("joinProperty", roomPropertyId);
+  });
+
+  propertySocket.on("propertyInvestmentUpdated", (payload) => {
+    if (!payload || String(payload.propertyId) !== String(roomPropertyId) || !p) {
+      return;
+    }
+
+    const investedAmount = Number(payload.investedAmount || 0);
+    const targetAmount = Number(payload.targetAmount || p.targetAmount || 0);
+    const remainingAmount = Math.max(
+      0,
+      Number(payload.remainingAmount ?? targetAmount - investedAmount)
+    );
+
+    p.totalInvested = investedAmount;
+    p.investedAmount = investedAmount;
+    p.targetAmount = targetAmount;
+    p.remainingAmount = remainingAmount;
+    p.fundedPercent = targetAmount > 0
+      ? Math.round((investedAmount / targetAmount) * 100 * 100) / 100
+      : 0;
+
+    renderFundingProgress(p);
+    recalc();
+  });
+}
+
 function renderInvestmentsTable(itemsAll) {
   const rows = document.getElementById("invRows");
   const empty = document.getElementById("invEmpty");
@@ -741,8 +778,10 @@ async function initAfterPropertyLoaded() {
     // Render property details first
     renderPropertyDetails(p);
     
-    const propertyId = p?.id || p?.attomId;
+    const propertyId = p?._id || p?.id || p?.attomId;
     if (p && propertyId) {
+      initPropertySocket(propertyId);
+
       // Render funding progress using property data from API
       renderFundingProgress(p);
       
