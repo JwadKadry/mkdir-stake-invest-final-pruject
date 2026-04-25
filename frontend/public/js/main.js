@@ -17,7 +17,7 @@ const PAGE_SIZE = 24;
 let currentPage = 1;
 const TAB_LOAD_OPTIONS = {
   available: { status: "available", sort: "newest" },
-  funded: { status: "", random: true, sort: "funded_desc", clientFilter: "funded" },
+  funded: { status: "funded", sort: "funded_desc" },
   pending: { status: "pending", sort: "newest" },
 };
 

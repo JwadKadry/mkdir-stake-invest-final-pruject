@@ -141,9 +141,7 @@ async function getPropertiesWithFundingFilter({ baseMatch, status, page, limit, 
     // 3) computed fields
     {
       $addFields: {
-        targetAmount: {
-          $ifNull: ["$meta.targetAmount", { $multiply: [{ $ifNull: ["$price", 0] }, 1.2] }]
-        },
+        targetAmount: { $ifNull: ["$price", 0] },
         totalInvested: { $ifNull: ["$inv.totalInvested", 0] }
       }
     },
@@ -251,11 +249,7 @@ exports.getProperties = async (req, res) => {
       // ===== Compute fundedPercent for RANDOM items (same logic as getPropertyById) =====
       const ids = properties.map(p => String(p._id));
 
-      // 1) bring targetAmount from PropertyMeta (if exists)
-      const metas = await PropertyMeta.find({ propertyId: { $in: ids } }).lean();
-      const targetMap = new Map(metas.map(m => [String(m.propertyId), Number(m.targetAmount || 0)]));
-
-      // 2) sum ACTIVE investments per propertyId
+      // 1) sum ACTIVE investments per propertyId
       const sums = await Investment.aggregate([
         { $match: { status: "ACTIVE", propertyId: { $in: ids } } },
         { $group: { _id: "$propertyId", totalInvested: { $sum: "$amount" } } },
@@ -263,12 +257,12 @@ exports.getProperties = async (req, res) => {
 
       const investedMap = new Map(sums.map(x => [String(x._id), Number(x.totalInvested || 0)]));
 
-      // 3) attach computed fields to each item
+      // 2) attach computed fields to each item
       for (const p of properties) {
         const id = String(p._id);
 
         const price = Number(p.price || 0);
-        const target = targetMap.get(id) || Math.round(price * 1.2); // same fallback
+        const target = price;
         const invested = investedMap.get(id) || 0;
 
         const fundedPercent = target > 0 ? Math.round((invested / target) * 10000) / 100 : 0;
@@ -395,11 +389,7 @@ exports.getProperties = async (req, res) => {
     // ===== Compute fundedPercent for LIST items (same logic as getPropertyById) =====
     const ids = items.map(p => String(p._id));
 
-    // 1) bring targetAmount from PropertyMeta (if exists)
-    const metas = await PropertyMeta.find({ propertyId: { $in: ids } }).lean();
-    const targetMap = new Map(metas.map(m => [String(m.propertyId), Number(m.targetAmount || 0)]));
-
-    // 2) sum ACTIVE investments per propertyId
+    // 1) sum ACTIVE investments per propertyId
     const sums = await Investment.aggregate([
       { $match: { status: "ACTIVE", propertyId: { $in: ids } } },
       { $group: { _id: "$propertyId", totalInvested: { $sum: "$amount" } } },
@@ -407,12 +397,12 @@ exports.getProperties = async (req, res) => {
 
     const investedMap = new Map(sums.map(x => [String(x._id), Number(x.totalInvested || 0)]));
 
-    // 3) attach computed fields to each item
+    // 2) attach computed fields to each item
     for (const p of items) {
       const id = String(p._id);
 
       const price = Number(p.price || 0);
-      const target = targetMap.get(id) || Math.round(price * 1.2); // same fallback
+      const target = price;
       const invested = investedMap.get(id) || 0;
 
       const fundedPercent = target > 0 ? Math.round((invested / target) * 10000) / 100 : 0;
@@ -470,25 +460,8 @@ exports.getPropertyById = async (req, res) => {
     // ✅ Return document directly with id field (property is already plain object from .lean())
     const normalized = { ...property, id: String(property._id) };
 
-    // Get or create PropertyMeta for targetAmount (if not set in property)
-    let targetAmount = normalized.targetAmount;
-    if (!targetAmount) {
-      try {
-        let meta = await PropertyMeta.findOne({ propertyId: id });
-        if (!meta) {
-          // Compute targetAmount from price (default: 1.2x price)
-          const computedTarget = Math.round(normalized.price * 1.2);
-          meta = await PropertyMeta.create({ propertyId: id, targetAmount: computedTarget });
-        }
-        targetAmount = meta.targetAmount;
-        normalized.targetAmount = targetAmount;
-      } catch (err) {
-        console.error("Error getting PropertyMeta:", err);
-        // Fallback: use 1.2x price
-        targetAmount = Math.round(normalized.price * 1.2);
-        normalized.targetAmount = targetAmount;
-      }
-    }
+    let targetAmount = Number(normalized.price || 0);
+    normalized.targetAmount = targetAmount;
 
     // Compute totalInvested for this propertyId
     // ✅ חשוב: משתמשים רק ב-amount (נטו לנכס) - לא כולל fee
