@@ -154,7 +154,7 @@ if (!p) {
 }
 
 // דמו: שווי נכס לחישוב אחוז בעלות
-const demoPropertyValue = Math.max(Number(p?.totalValue || p?.targetAmount || 0), 2_000_000);
+const demoPropertyValue = Math.max(Number(p?.totalValue || p?.price || 0), 2_000_000);
 const unitPrice = 50;          // יחידת דמו = ₪50
 const feeRate = 0.01;          // 1% עמלה
 const MIN_INVEST = 1;
@@ -162,6 +162,14 @@ const STEP = 1;                // ✅ אין כפולות יותר
 
 function fmtILS(n) {
   return `${Number(n || 0).toLocaleString("he-IL")} ₪`;
+}
+
+function getPropertyPrice(property) {
+  return Number(property?.price || 0);
+}
+
+function getFundingTarget(property) {
+  return getPropertyPrice(property);
 }
 
 function toMoneyNumber(value) {
@@ -210,7 +218,7 @@ function recalc() {
   const amount = toMoneyNumber(investAmount?.value ?? 0);
 
   // ✅ Calculate remaining if property data is available
-  const targetAmount = p?.targetAmount || 0;
+  const targetAmount = getFundingTarget(p);
   const totalInvested = p?.totalInvested || 0;
   let remaining = null;
   if (Number.isFinite(Number(targetAmount)) && Number(targetAmount) > 0) {
@@ -312,7 +320,7 @@ confirmBtn?.addEventListener("click", async () => {
   const title = p?.title || p?.addressOneLine || "";
   const city = p?.city || "";
   const imageUrl = p?.imageUrl || "";
-  const targetAmount = p?.targetAmount || null;
+  const targetAmount = getFundingTarget(p);
   const totalInvested = p?.totalInvested || 0;
   
   // ✅ Calculate remaining amount only when targetAmount is real
@@ -343,7 +351,7 @@ confirmBtn?.addEventListener("click", async () => {
   try {
     // ✅ שולחים רק amount - השרת מחשב fee ו-totalCharged מחדש
   console.log("[INVEST] propertyId(url)=", propertyId, "p._id=", p?._id, "p.id=", p?.id, "p.attomId=", p?.attomId);
-  console.log("[INVEST] amount=", amount, "targetAmount=", p?.targetAmount, "totalInvested=", p?.totalInvested);
+  console.log("[INVEST] amount=", amount, "targetAmount=", targetAmount, "totalInvested=", p?.totalInvested);
 
   const payload = {
     propertyId: apiPropertyId,
@@ -355,7 +363,7 @@ confirmBtn?.addEventListener("click", async () => {
     };
 
   // Add targetAmount if available
-  const ta = Number(p?.targetAmount);
+  const ta = targetAmount;
   if (Number.isFinite(ta) && ta > 0) {
     payload.targetAmount = ta;
     }
@@ -433,22 +441,20 @@ function renderFundingProgress(property) {
   const remainingEl = document.getElementById("remainingAmount");
   if (!bar || !txt || !meta) return;
 
-  // Use fundedPercent from API, default to 0 if missing/invalid
-  const fundedPercent = Number(property?.fundedPercent ?? 0);
-  const validPercent = (Number.isFinite(fundedPercent) && fundedPercent >= 0 && fundedPercent <= 100) 
-    ? fundedPercent 
-    : 0;
-
-  const targetAmount = Number(property?.targetAmount ?? 0);
+  const propertyPrice = getPropertyPrice(property);
   const totalInvested = Number(property?.totalInvested ?? 0);
   const userInvested = Number(property?.userInvested ?? 0);
-  const remainingAmount = Number(property?.remainingAmount ?? Math.max(targetAmount - totalInvested, 0));
+  const fundingProgress = propertyPrice > 0 ? (totalInvested / propertyPrice) * 100 : 0;
+  const validPercent = Number.isFinite(fundingProgress)
+    ? Math.min(Math.max(fundingProgress, 0), 100)
+    : 0;
+  const remainingAmount = Number(property?.remainingAmount ?? Math.max(propertyPrice - totalInvested, 0));
 
   bar.style.width = `${validPercent.toFixed(1)}%`;
   txt.textContent = `${validPercent.toFixed(1)}%`;
 
-  // ✅ Show totalInvested / targetAmount in ₪ (ILS), and user investment if logged in
-  let metaText = `${totalInvested.toLocaleString("he-IL")} ₪ מתוך ${targetAmount.toLocaleString("he-IL")} ₪`;
+  // ✅ Show totalInvested / property price in ₪ (ILS), and user investment if logged in
+  let metaText = `${totalInvested.toLocaleString("he-IL")} ₪ מתוך ${propertyPrice.toLocaleString("he-IL")} ₪`;
   if (userInvested > 0) {
     metaText += ` • השקעת: ${userInvested.toLocaleString("he-IL")} ₪`;
   }
@@ -477,18 +483,18 @@ function initPropertySocket(roomPropertyId) {
     }
 
     const investedAmount = Number(payload.investedAmount || 0);
-    const targetAmount = Number(payload.targetAmount || p.targetAmount || 0);
+    const propertyPrice = getPropertyPrice(p);
     const remainingAmount = Math.max(
       0,
-      Number(payload.remainingAmount ?? targetAmount - investedAmount)
+      Number(payload.remainingAmount ?? propertyPrice - investedAmount)
     );
 
     p.totalInvested = investedAmount;
     p.investedAmount = investedAmount;
-    p.targetAmount = targetAmount;
+    p.targetAmount = propertyPrice;
     p.remainingAmount = remainingAmount;
-    p.fundedPercent = targetAmount > 0
-      ? Math.round((investedAmount / targetAmount) * 100 * 100) / 100
+    p.fundedPercent = propertyPrice > 0
+      ? Math.round((investedAmount / propertyPrice) * 100 * 100) / 100
       : 0;
 
     renderFundingProgress(p);
@@ -674,7 +680,7 @@ function renderPropertyDetails(property) {
   
   // ✅ Price in ₪ (ILS) for Israeli properties
   // ✅ Price in ₪ (ILS) for Israeli properties
-  const price = property?.price || 0;
+  const price = getPropertyPrice(property);
   setTextEl("price", price > 0 ? `₪${price.toLocaleString("he-IL")}` : "—");
   
   // ✅ Show price in description if available
