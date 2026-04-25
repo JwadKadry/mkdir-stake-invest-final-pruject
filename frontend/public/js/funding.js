@@ -11,6 +11,13 @@ export function getInvestedAmount(property) {
   return toFundingNumber(property?.investedAmount ?? property?.totalInvested ?? 0);
 }
 
+export function isFullyFunded(property) {
+  const price = Number(property?.price || 0);
+  const investedAmount = Number(property?.investedAmount || 0);
+
+  return price > 0 && investedAmount >= price;
+}
+
 export function getFundingMetrics(property) {
   const price = getPropertyPrice(property);
   const investedAmount = getInvestedAmount(property);
@@ -21,7 +28,7 @@ export function getFundingMetrics(property) {
     ? Math.min((displayedInvestedAmount / price) * 100, 100)
     : 0;
   const remainingAmount = Math.max(price - displayedInvestedAmount, 0);
-  const isFullyFunded = fundingProgress >= 100;
+  const fullyFunded = isFullyFunded(property);
 
   return {
     price,
@@ -29,6 +36,6 @@ export function getFundingMetrics(property) {
     displayedInvestedAmount,
     fundingProgress,
     remainingAmount,
-    isFullyFunded,
+    isFullyFunded: fullyFunded,
   };
 }

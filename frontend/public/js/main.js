@@ -8,7 +8,7 @@ import {
   setMessage,
   renderResults,
 } from "./ui.js";
-import { getFundingMetrics } from "./funding.js";
+import { getFundingMetrics, isFullyFunded } from "./funding.js";
 
 // ✅ Store last loaded properties and active tab for filtering
 let lastLoadedProperties = [];
@@ -26,15 +26,15 @@ function applyTabFilter(list) {
   const arr = Array.isArray(list) ? list : [];
 
   if (activeTab === "funded") {
-    return arr.filter((property) => getFundingMetrics(property).isFullyFunded);
+    return arr.filter((property) => isFullyFunded(property));
   }
   if (activeTab === "available") {
-    return arr.filter((property) => !getFundingMetrics(property).isFullyFunded);
+    return arr.filter((property) => !isFullyFunded(property));
   }
   if (activeTab === "pending") {
     return arr.filter((property) => {
       const funding = getFundingMetrics(property);
-      return !funding.isFullyFunded && funding.investedAmount > 0;
+      return !isFullyFunded(property) && funding.investedAmount > 0;
     });
   }
   if (activeTab === "exited") {
