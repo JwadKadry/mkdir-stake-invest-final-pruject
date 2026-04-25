@@ -1,4 +1,5 @@
 // public/js/ui.js
+import { getFundingMetrics } from "./funding.js";
 
 export function setLoading(isLoading) {
   const el = document.getElementById("loading");
@@ -119,6 +120,10 @@ function normalizeProperty(p) {
       livingAreaSqft: null,
       yearBuilt: null,
       price: null,
+      investedAmount: 0,
+      totalInvested: 0,
+      remainingAmount: 0,
+      isFullyFunded: false,
       imageUrl: "",
       fallbackImage: PROPERTY_IMAGES[0],
       fundedPercent: 0,
@@ -127,7 +132,14 @@ function normalizeProperty(p) {
   
   // ✅ Safe string extraction
   const safeStr = (val) => (val && typeof val === "string") ? val.trim() : "";
-  const safeNum = (val) => (typeof val === "number" && Number.isFinite(val)) ? val : null;
+  const safeNum = (val) => {
+    if (val === null || val === undefined || val === "") return null;
+    const num = Number(val);
+    return Number.isFinite(num) ? num : null;
+  };
+  const price = safeNum(p.price) ?? 0;
+  const investedAmount = safeNum(p.investedAmount) ?? safeNum(p.totalInvested) ?? 0;
+  const funding = getFundingMetrics({ price, investedAmount });
   
   return {
     ...p,
@@ -150,8 +162,12 @@ function normalizeProperty(p) {
     areaSqft: safeNum(p.areaSqft) ?? safeNum(p.livingAreaSqft),
     livingAreaSqft: safeNum(p.livingAreaSqft) ?? safeNum(p.areaSqft),
     yearBuilt: safeNum(p.yearBuilt),
-    price: safeNum(p.price),
-    fundedPercent: safeNum(p.fundedPercent) ?? 0,
+    price,
+    investedAmount,
+    totalInvested: investedAmount,
+    remainingAmount: funding.remainingAmount,
+    isFullyFunded: funding.isFullyFunded,
+    fundedPercent: funding.fundingProgress,
     imageUrl: safeStr(p.imageUrl),
     fallbackImage: getImageByPropertyId(
       p?._id || p?.id || p?.attomId || p?.identifier?.attomId || ""
@@ -264,8 +280,8 @@ export async function renderResults(properties) {
       if (p.yearBuilt !== null && p.yearBuilt !== undefined) details.push(`Built ${p.yearBuilt}`);
       desc.textContent = details.join(" · ") || "";
 
-      // progress (using fundedPercent, already normalized to 0 if invalid)
-      const funded = p.fundedPercent || 0;
+      const { fundingProgress, isFullyFunded } = getFundingMetrics(p);
+      const funded = Math.round(fundingProgress * 100) / 100;
       const progressRow = document.createElement("div");
       progressRow.className = "progress-row";
 
@@ -277,7 +293,11 @@ export async function renderResults(properties) {
 
       const progLabel = document.createElement("div");
       progLabel.className = "progress-label";
-      progLabel.textContent = funded > 0 ? `${funded}% funded` : "Not funded yet";
+      progLabel.textContent = isFullyFunded
+        ? "100% funded"
+        : funded > 0
+          ? `${funded}% funded`
+          : "Not funded yet";
 
       progressRow.appendChild(progress);
       progressRow.appendChild(progLabel);

@@ -1,3 +1,5 @@
+import { getFundingMetrics } from "./funding.js";
+
 function qs(id) {
   return document.getElementById(id);
 }
@@ -39,11 +41,18 @@ const title = params.get("title") || "—";
 const city = params.get("city") || "—";
 const imageUrl = params.get("imageUrl") || "";
 let amount = toMoneyNumber(params.get("amount") || 0);
-const targetAmountParam = params.get("targetAmount"); // Optional, from property page
-
 const feeRate = 0.01;
 
 let summary = { invested: 0, target: 0, remaining: 0 };
+
+async function loadPropertyPrice() {
+  const r = await fetch(`/api/properties/${encodeURIComponent(propertyId)}`, {
+    credentials: "include",
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j?.message || "property fetch failed");
+  return Number(j?.data?.price || 0);
+}
 
 async function loadSummary() {
   const r = await fetch(`/api/investments/summary?propertyId=${encodeURIComponent(propertyId)}`, {
@@ -100,14 +109,23 @@ function renderCheckoutSummary(data) {
 
 async function initLimitUI() {
   try {
-    summary = await loadSummary();
+    const [summaryData, propertyPrice] = await Promise.all([
+      loadSummary(),
+      loadPropertyPrice(),
+    ]);
+    summary = summaryData;
 
-    const maxAmount = calcMaxAmount(summary.remaining);
+    const funding = getFundingMetrics({
+      price: propertyPrice,
+      investedAmount: Number(summary.invested || 0),
+    });
+
+    const maxAmount = calcMaxAmount(funding.remainingAmount);
 
     // הצג מידע למשתמש
     const remainingEl = qs("remainingInfo");
     if (remainingEl) {
-      remainingEl.textContent = `נותר להשקעה: ${summary.remaining.toLocaleString("he-IL")} ₪ (יעד: ${summary.target.toLocaleString("he-IL")} ₪)`;
+      remainingEl.textContent = `נותר להשקעה: ${funding.remainingAmount.toLocaleString("he-IL")} ₪ (מחיר נכס: ${funding.price.toLocaleString("he-IL")} ₪)`;
     }
 
     const payBtn = qs("payBtn");
@@ -168,12 +186,6 @@ qs("payBtn").onclick = async () => {
     paymentMethod,
   };
   
-  // Include targetAmount if available (from query params or summary)
-  const targetAmountToSend = targetAmountParam ? Number(targetAmountParam) : (summary?.target || null);
-  if (targetAmountToSend && Number.isFinite(targetAmountToSend) && targetAmountToSend > 0) {
-    payload.targetAmount = targetAmountToSend;
-  }
-
   const resp = await fetch("/api/investments", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

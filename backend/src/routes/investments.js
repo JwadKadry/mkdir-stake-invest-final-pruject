@@ -579,6 +579,15 @@ router.get("/portfolio", async (req, res) => {
 
     const propertyIds = userInvestments.map(inv => inv._id);
 
+    const properties = await Property.find(
+      { _id: { $in: propertyIds } },
+      { price: 1 }
+    ).lean();
+    const priceMap = {};
+    for (const property of properties) {
+      priceMap[String(property._id)] = Number(property.price || 0);
+    }
+
     // 2. Aggregate totalInvested across ALL users for these propertyIds
     const allUsersTotals = await Investment.aggregate([
       {
@@ -602,30 +611,25 @@ router.get("/portfolio", async (req, res) => {
       totalsMap[tot._id] = tot.totalInvested;
     }
 
-    // 3. Get PropertyMeta for targetAmount (fallback if snapshot targetAmount is missing)
-    const propertyMetas = await PropertyMeta.find({ propertyId: { $in: propertyIds } });
-    const metaMap = {};
-    for (const meta of propertyMetas) {
-      metaMap[meta.propertyId] = meta.targetAmount;
-    }
-
-    // 4. Get total investment count for summary
+    // 3. Get total investment count for summary
     const totalInvestmentsCount = await Investment.countDocuments({
       userId: userIdMatch,
       status: "ACTIVE",
       paymentStatus: "paid",
     });
 
-    // 5. Combine data and compute fundedPercent and remaining, normalize snapshots
+    // 4. Combine data and compute funding from property price
     const portfolio = userInvestments.map(inv => {
       const propertyId = inv._id;
+      const price = Number(priceMap[propertyId] || 0);
       const totalInvested = totalsMap[propertyId] || 0;
-      // Use snapshot targetAmount if available, otherwise PropertyMeta, otherwise 0
-      const targetAmount = inv.targetAmount || metaMap[propertyId] || 0;
-      const fundedPercent = targetAmount > 0 
-        ? Math.min(100, Math.round((totalInvested / targetAmount) * 100))
+      const displayedInvestedAmount = price > 0
+        ? Math.min(Math.max(totalInvested, 0), price)
         : 0;
-      const remaining = Math.max(0, targetAmount - totalInvested);
+      const fundedPercent = price > 0
+        ? Math.min((displayedInvestedAmount / price) * 100, 100)
+        : 0;
+      const remaining = Math.max(0, price - displayedInvestedAmount);
 
       // Normalize snapshot fields
       const snapshot = normalizeInvestmentSnapshot({
@@ -640,9 +644,9 @@ router.get("/portfolio", async (req, res) => {
 
       return {
         propertyId,
+        price,
         userInvested: inv.userInvested,
         totalInvested,
-        targetAmount,
         fundedPercent,
         remaining,
         propertyTitle: snapshot.title,
@@ -652,10 +656,10 @@ router.get("/portfolio", async (req, res) => {
       };
     });
 
-    // 6. Sort by userInvested desc
+    // 5. Sort by userInvested desc
     portfolio.sort((a, b) => b.userInvested - a.userInvested);
 
-    // 7. Calculate summary stats
+    // 6. Calculate summary stats
     const totalUserInvested = portfolio.reduce((sum, item) => sum + (item.userInvested || 0), 0);
     const uniquePropertiesCount = portfolio.length;
     const avgInvestment = totalUserInvested / Math.max(1, totalInvestmentsCount);

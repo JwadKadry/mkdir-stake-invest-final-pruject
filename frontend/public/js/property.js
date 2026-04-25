@@ -1,3 +1,5 @@
+import { getFundingMetrics, getPropertyPrice } from "./funding.js";
+
 // ===== Get Property ID from URL =====
 const params = new URLSearchParams(window.location.search);
 const propertyId = params.get("id");
@@ -164,14 +166,6 @@ function fmtILS(n) {
   return `${Number(n || 0).toLocaleString("he-IL")} ₪`;
 }
 
-function getPropertyPrice(property) {
-  return Number(property?.price || 0);
-}
-
-function getFundingTarget(property) {
-  return getPropertyPrice(property);
-}
-
 function toMoneyNumber(value) {
   const clean = String(value).replace(/[^\d.]/g, "");
   const num = Number(clean);
@@ -217,13 +211,11 @@ function recalc() {
   // ✅ amount = נטו לנכס (מה שהמשתמש מזין)
   const amount = toMoneyNumber(investAmount?.value ?? 0);
 
-  // ✅ Calculate remaining if property data is available
-  const targetAmount = getFundingTarget(p);
-  const totalInvested = p?.totalInvested || 0;
-  let remaining = null;
-  if (Number.isFinite(Number(targetAmount)) && Number(targetAmount) > 0) {
-    remaining = Math.max(0, targetAmount - totalInvested);
-  }
+  // ✅ Funding capacity is always derived from price + investedAmount
+  const { remainingAmount: remaining } = getFundingMetrics({
+    price: getPropertyPrice(p),
+    investedAmount: Number(p?.investedAmount ?? p?.totalInvested ?? 0),
+  });
   
   // ✅ Set slider max dynamically based on remaining
   if (investRange && Number.isFinite(remaining) && remaining > 0) {
@@ -320,14 +312,11 @@ confirmBtn?.addEventListener("click", async () => {
   const title = p?.title || p?.addressOneLine || "";
   const city = p?.city || "";
   const imageUrl = p?.imageUrl || "";
-  const targetAmount = getFundingTarget(p);
-  const totalInvested = p?.totalInvested || 0;
-  
-  // ✅ Calculate remaining amount only when targetAmount is real
-  let remaining = null;
-  if (Number.isFinite(Number(targetAmount)) && Number(targetAmount) > 0) {
-    remaining = Math.max(0, (targetAmount || 0) - (totalInvested || 0));
-  }
+  const propertyPrice = getPropertyPrice(p);
+  const { remainingAmount: remaining } = getFundingMetrics({
+    price: propertyPrice,
+    investedAmount: Number(p?.investedAmount ?? p?.totalInvested ?? 0),
+  });
   
   // ✅ Check if amount exceeds remaining
   if (Number.isFinite(remaining) && amount > remaining) {
@@ -351,7 +340,7 @@ confirmBtn?.addEventListener("click", async () => {
   try {
     // ✅ שולחים רק amount - השרת מחשב fee ו-totalCharged מחדש
   console.log("[INVEST] propertyId(url)=", propertyId, "p._id=", p?._id, "p.id=", p?.id, "p.attomId=", p?.attomId);
-  console.log("[INVEST] amount=", amount, "targetAmount=", targetAmount, "totalInvested=", p?.totalInvested);
+  console.log("[INVEST] amount=", amount, "price=", propertyPrice, "investedAmount=", p?.investedAmount ?? p?.totalInvested);
 
   const payload = {
     propertyId: apiPropertyId,
@@ -361,12 +350,6 @@ confirmBtn?.addEventListener("click", async () => {
       city,
       imageUrl,
     };
-
-  // Add targetAmount if available
-  const ta = targetAmount;
-  if (Number.isFinite(ta) && ta > 0) {
-    payload.targetAmount = ta;
-    }
 
     const res = await fetchFn("/api/investments", {
       method: "POST",
@@ -441,20 +424,25 @@ function renderFundingProgress(property) {
   const remainingEl = document.getElementById("remainingAmount");
   if (!bar || !txt || !meta) return;
 
-  const propertyPrice = getPropertyPrice(property);
-  const totalInvested = Number(property?.totalInvested ?? 0);
+  const {
+    price: propertyPrice,
+    investedAmount,
+    displayedInvestedAmount,
+    fundingProgress,
+    remainingAmount,
+    isFullyFunded,
+  } = getFundingMetrics({
+    price: getPropertyPrice(property),
+    investedAmount: Number(property?.investedAmount ?? property?.totalInvested ?? 0),
+  });
   const userInvested = Number(property?.userInvested ?? 0);
-  const fundingProgress = propertyPrice > 0 ? (totalInvested / propertyPrice) * 100 : 0;
-  const validPercent = Number.isFinite(fundingProgress)
-    ? Math.min(Math.max(fundingProgress, 0), 100)
-    : 0;
-  const remainingAmount = Number(property?.remainingAmount ?? Math.max(propertyPrice - totalInvested, 0));
+  const validPercent = Number.isFinite(fundingProgress) ? fundingProgress : 0;
 
   bar.style.width = `${validPercent.toFixed(1)}%`;
   txt.textContent = `${validPercent.toFixed(1)}%`;
 
   // ✅ Show totalInvested / property price in ₪ (ILS), and user investment if logged in
-  let metaText = `${totalInvested.toLocaleString("he-IL")} ₪ מתוך ${propertyPrice.toLocaleString("he-IL")} ₪`;
+  let metaText = `${displayedInvestedAmount.toLocaleString("he-IL")} ₪ מתוך ${propertyPrice.toLocaleString("he-IL")} ₪`;
   if (userInvested > 0) {
     metaText += ` • השקעת: ${userInvested.toLocaleString("he-IL")} ₪`;
   }
@@ -462,7 +450,9 @@ function renderFundingProgress(property) {
 
   // Show remaining amount
   if (remainingEl) {
-    remainingEl.textContent = `${remainingAmount.toLocaleString("he-IL")} ₪ נותרו להשקעה`;
+    remainingEl.textContent = isFullyFunded
+      ? "0 ₪ נותרו להשקעה"
+      : `${remainingAmount.toLocaleString("he-IL")} ₪ נותרו להשקעה`;
   }
 }
 
@@ -484,18 +474,16 @@ function initPropertySocket(roomPropertyId) {
 
     const investedAmount = Number(payload.investedAmount || 0);
     const propertyPrice = getPropertyPrice(p);
-    const remainingAmount = Math.max(
-      0,
-      Number(payload.remainingAmount ?? propertyPrice - investedAmount)
-    );
+    const funding = getFundingMetrics({
+      price: propertyPrice,
+      investedAmount,
+    });
 
     p.totalInvested = investedAmount;
     p.investedAmount = investedAmount;
-    p.targetAmount = propertyPrice;
-    p.remainingAmount = remainingAmount;
-    p.fundedPercent = propertyPrice > 0
-      ? Math.round((investedAmount / propertyPrice) * 100 * 100) / 100
-      : 0;
+    p.remainingAmount = funding.remainingAmount;
+    p.fundedPercent = funding.fundingProgress;
+    p.isFullyFunded = funding.isFullyFunded;
 
     renderFundingProgress(p);
     recalc();

@@ -4,6 +4,24 @@ function fmtILS(n) {
   return `${Number(n || 0).toLocaleString("he-IL")} ₪`;
 }
 
+function getFundingMetrics(item) {
+  const price = Number(item?.price || 0);
+  const investedAmount = Number(item?.investedAmount ?? item?.totalInvested ?? 0);
+  const displayedInvestedAmount = price > 0
+    ? Math.min(Math.max(investedAmount, 0), price)
+    : 0;
+  const fundingProgress = price > 0
+    ? Math.min((displayedInvestedAmount / price) * 100, 100)
+    : 0;
+  const remainingAmount = Math.max(price - displayedInvestedAmount, 0);
+
+  return {
+    price,
+    fundingProgress,
+    remainingAmount,
+  };
+}
+
 function safeParse(json) {
   try {
     return JSON.parse(json);
@@ -151,9 +169,14 @@ function render(portfolio) {
     titleWrap.appendChild(h);
     titleWrap.appendChild(sub);
 
+    const funding = getFundingMetrics(item);
+    const fundedPercent = Math.round(funding.fundingProgress * 100) / 100;
+    const remainingAmount = funding.remainingAmount;
+    const propertyPrice = funding.price;
+
     const badge = document.createElement("div");
     badge.className = "muted";
-    badge.textContent = `${item.fundedPercent || 0}% Funded`;
+    badge.textContent = `${fundedPercent}% Funded`;
 
     head.appendChild(titleWrap);
     head.appendChild(badge);
@@ -174,17 +197,17 @@ function render(portfolio) {
 
     const r3 = document.createElement("div");
     r3.className = "row";
-    r3.innerHTML = `<small>Target Amount</small><strong>${fmtILS(item.targetAmount)}</strong>`;
+    r3.innerHTML = `<small>Property Price</small><strong>${fmtILS(propertyPrice)}</strong>`;
 
     const r4 = document.createElement("div");
     r4.className = "row";
-    r4.innerHTML = `<small>Remaining</small><strong>${fmtILS(item.remaining)}</strong>`;
+    r4.innerHTML = `<small>Remaining</small><strong>${fmtILS(remainingAmount)}</strong>`;
 
     // Progress bar
     const progressWrap = document.createElement("div");
     progressWrap.style.cssText = "width:100%;height:8px;background:#e5e7eb;border-radius:4px;overflow:hidden;margin-top:8px";
     const progressBar = document.createElement("div");
-    progressBar.style.cssText = `width:${Math.min(100, item.fundedPercent || 0)}%;height:100%;background:#3b82f6;transition:width 0.3s`;
+    progressBar.style.cssText = `width:${Math.min(100, fundedPercent)}%;height:100%;background:#3b82f6;transition:width 0.3s`;
     progressWrap.appendChild(progressBar);
 
     rows.appendChild(r1);

@@ -13,6 +13,15 @@ function mapPropertyToDTO(p) {
   // Convert sqm to sqft if needed
   const sqm = p.sqm ?? null;
   const areaSqftFromSqm = sqm ? Math.round(sqm * 10.764) : null;
+  const price = Number(p.price ?? 0);
+  const investedAmount = Number(p.totalInvested ?? p.investedAmount ?? 0);
+  const displayedInvestedAmount = price > 0
+    ? Math.min(Math.max(investedAmount, 0), price)
+    : 0;
+  const fundedPercent = price > 0
+    ? Math.min((displayedInvestedAmount / price) * 100, 100)
+    : 0;
+  const remainingAmount = Math.max(price - displayedInvestedAmount, 0);
 
   return {
     id: String(p._id),
@@ -36,10 +45,14 @@ function mapPropertyToDTO(p) {
 
     propertyType: p.propertyType || p.type || "",
     price: p.price ?? null,
+    investedAmount,
+    totalInvested: investedAmount,
+    remainingAmount,
+    isFullyFunded: fundedPercent >= 100,
 
     imageUrl: p.imageUrl || "",
     targetAmount: p.targetAmount ?? null,
-    fundedPercent: p.fundedPercent ?? p.investedPercent ?? 0,
+    fundedPercent,
 
     source: p.source || "MONGODB",
     createdAt: p.createdAt,

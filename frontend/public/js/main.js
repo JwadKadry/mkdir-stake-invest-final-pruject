@@ -8,6 +8,7 @@ import {
   setMessage,
   renderResults,
 } from "./ui.js";
+import { getFundingMetrics } from "./funding.js";
 
 // ✅ Store last loaded properties and active tab for filtering
 let lastLoadedProperties = [];
@@ -20,10 +21,16 @@ function applyTabFilter(list) {
   const arr = Array.isArray(list) ? list : [];
 
   if (activeTab === "funded") {
-    return arr.filter(p => Number(p.fundedPercent || 0) >= 100);
+    return arr.filter((property) => getFundingMetrics(property).isFullyFunded);
   }
   if (activeTab === "available") {
-    return arr.filter(p => Number(p.fundedPercent || 0) < 100);
+    return arr.filter((property) => !getFundingMetrics(property).isFullyFunded);
+  }
+  if (activeTab === "pending") {
+    return arr.filter((property) => {
+      const funding = getFundingMetrics(property);
+      return !funding.isFullyFunded && funding.investedAmount > 0;
+    });
   }
   if (activeTab === "exited") {
     return []; // כרגע אין לך שדה EXITED אמיתי
@@ -171,13 +178,8 @@ async function loadAndRender(params = {}) {
   setLoading(true);
 
     try {
-      // ✅ Add status parameter if activeTab is funded/available/pending
-      if (activeTab === "funded" || activeTab === "available" || activeTab === "pending") {
-        params.status = activeTab;
-      }
-
       const res = await fetchProperties(params);
-      let properties = res.data || [];
+      let properties = applyTabFilter(res.data || []);
 
       // ✅ Filter by text search if address1 (search query) is provided
       const searchQuery = document.getElementById("address1")?.value.trim() || "";
@@ -185,7 +187,7 @@ async function loadAndRender(params = {}) {
         properties = properties.filter(p => matchesQuery(p, searchQuery));
       }
 
-      // ✅ Save last loaded properties (no local filtering - server already filtered)
+      // ✅ Save last loaded properties after local funding filter
       lastLoadedProperties = properties;
       const count = properties.length;
       setMetaText(`נמצאו ${count} נכסים`);
@@ -220,11 +222,6 @@ function getFilterParamsFromUI() {
 
   const type = document.getElementById("typeFilter")?.value;
   if (type && type !== "ALL") params.type = type;
-
-  // ✅ Add status parameter if activeTab is funded/available/pending
-  if (activeTab === "funded" || activeTab === "available" || activeTab === "pending") {
-    params.status = activeTab;
-  }
 
   return params;
 }
@@ -283,15 +280,10 @@ async function loadRandomProperties() {
 
     // ✅ Save last loaded properties (for random, we do local filtering if status tab is active)
     lastLoadedProperties = properties;
-    const count = properties.length;
+    const visibleProperties = applyTabFilter(lastLoadedProperties);
+    const count = visibleProperties.length;
     setMetaText(count > 0 ? `נמצאו ${count} נכסים` : "לא נמצאו נכסים");
-    
-    // For random properties, apply local filter if status tab is active (backend doesn't support status with random)
-    if (activeTab === "funded" || activeTab === "available") {
-      renderResults(applyTabFilter(lastLoadedProperties));
-    } else {
-      renderResults(lastLoadedProperties);
-    }
+    renderResults(visibleProperties);
   } catch (err) {
     console.error("Error loading random properties:", err);
     showError("שגיאה בטעינת נכסים");
@@ -307,9 +299,8 @@ async function loadRandomProperties() {
 function buildQuery() {
   const params = new URLSearchParams();
 
-  params.set("page", String(currentPage));
-  params.set("limit", String(PAGE_SIZE));
-  params.set("status", activeTab);
+  params.set("page", "1");
+  params.set("limit", "250");
   params.set("sort", "funded_desc"); // מיון: "התקדמות מימון" קודם
 
   const cityInputEl = document.getElementById("cityInput");
@@ -341,7 +332,7 @@ async function loadWithCurrentFilters() {
   clearError();
 
   try {
-    // If we have status filter (funded/available/pending), always use aggregation API
+    // Status tabs are filtered locally to keep funding logic consistent with price-based calculations
     if (activeTab === "funded" || activeTab === "available" || activeTab === "pending") {
       const qs = buildQuery();
       const res = await fetch(`/api/properties?${qs}`, { credentials: "include" });
@@ -349,9 +340,14 @@ async function loadWithCurrentFilters() {
 
       if (json.status === "OK") {
         lastLoadedProperties = json.data || [];
-        renderResults(lastLoadedProperties);
-        renderPagination(json.total || 0, json.page || 1, json.limit || PAGE_SIZE);
-        setMetaText(lastLoadedProperties.length ? `נמצאו ${json.total || 0} נכסים` : "לא נמצאו נכסים");
+        const filteredProperties = applyTabFilter(lastLoadedProperties);
+        const totalFiltered = filteredProperties.length;
+        const startIdx = (currentPage - 1) * PAGE_SIZE;
+        const pagedProperties = filteredProperties.slice(startIdx, startIdx + PAGE_SIZE);
+
+        renderResults(pagedProperties);
+        renderPagination(totalFiltered, currentPage, PAGE_SIZE);
+        setMetaText(totalFiltered ? `נמצאו ${totalFiltered} נכסים` : "לא נמצאו נכסים");
       } else {
         showError(json.message || "שגיאה בטעינת נכסים");
       }
@@ -417,7 +413,6 @@ function initTabs() {
       activeTab = btn.dataset.tab || "available";
       currentPage = 1; // ✅ Reset to page 1 when changing tabs
       
-      // ✅ Fetch from server with status parameter instead of local filtering
       await loadWithCurrentFilters();
     });
   });
