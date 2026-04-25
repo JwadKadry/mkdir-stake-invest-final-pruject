@@ -218,23 +218,20 @@ function getFilterParamsFromUI() {
 
 document.getElementById("filtersForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  currentPage = 1; // Reset to page 1 on new search
-  
-  // If we have status filter active, use loadWithCurrentFilters
-  if (activeTab === "funded" || activeTab === "available" || activeTab === "pending") {
-    await loadProperties({
-      page: 1,
-      ...getTabLoadOptions(activeTab),
-      limit: PAGE_SIZE,
-    });
-  } else {
-    const params = getFilterParamsFromUI();
-    if (!params) {
-      showError("הזן עיר לחיפוש");
-      return;
-    }
-    await loadProperties(params);
+  currentPage = 1;
+
+  const params = getFilterParamsFromUI();
+  if (!params) {
+    showError("הזן עיר לחיפוש");
+    return;
   }
+
+  await loadProperties({
+    ...params,
+    page: 1,
+    ...getTabLoadOptions(activeTab),
+    limit: PAGE_SIZE,
+  });
 });
 
 document.getElementById("resetBtn").addEventListener("click", async () => {

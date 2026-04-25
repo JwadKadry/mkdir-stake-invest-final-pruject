@@ -64,21 +64,18 @@ export function buildPropertiesUrl({
   params.set("page", String(page));
   params.set("limit", String(limit));
 
-  if (status) {
-    params.set("status", status);
-  } else if (random) {
-    params.set("random", "true");
-  } else if (city || type || address) {
-    if (city) params.set("city", city);
-    if (type) params.set("type", type);
-    if (address) params.set("q", address);
-  } else {
+  if (status) params.set("status", status);
+  if (city) params.set("city", city);
+  if (type) params.set("type", type);
+  if (address) params.set("q", address);
+
+  if (!status && !city && !type && !address) {
+    params.set("random", random ? "true" : "true");
+  } else if (random && !city && !address) {
     params.set("random", "true");
   }
 
-  if (sort) {
-    params.set("sort", sort);
-  }
+  if (sort) params.set("sort", sort);
 
   return `${BASE_URL}?${params.toString()}`;
 }
