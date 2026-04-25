@@ -99,6 +99,33 @@ export async function fetchProperties(options = {}) {
   const data = await response.json();
   let properties = data?.properties || data?.items || data?.results || data?.data || data || [];
 
+  console.log("RAW PROPERTIES FROM API:", properties);
+
+  if (Array.isArray(properties)) {
+    console.table(properties.map((p) => ({
+      id: p._id,
+      title: p.title,
+      city: p.city,
+      status: p.status,
+      price: p.price,
+      investedAmount: p.investedAmount,
+      totalInvested: p.totalInvested,
+      fundedAmount: p.fundedAmount,
+      raisedAmount: p.raisedAmount,
+      currentFunding: p.currentFunding,
+      totalRaised: p.totalRaised,
+      fundingProgress: p.fundingProgress,
+      fundedPercentage: p.fundedPercentage,
+      progress: p.progress,
+    })));
+
+    const targetProperty = properties.find(
+      (p) => String(p?._id ?? p?.id) === "69e3cf099a08cc785de73080"
+    );
+
+    console.log("TARGET FULLY FUNDED PROPERTY:", targetProperty);
+  }
+
   if (options.clientFilter === "funded" && Array.isArray(properties)) {
     properties = properties.filter(isFullyFunded);
   }
