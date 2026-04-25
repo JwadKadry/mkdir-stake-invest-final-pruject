@@ -327,7 +327,7 @@ export async function renderResults(properties) {
       // ✅ Safe price formatting
       const priceNum = p.price;
       if (priceNum !== null && priceNum !== undefined && priceNum > 0) {
-        priceEl.innerHTML = `$${Number(priceNum).toLocaleString("en-US")} <small>USD</small>`;
+        priceEl.innerHTML = `₪${Number(priceNum).toLocaleString("he-IL")}`;
       } else {
         priceEl.innerHTML = `<small>Price not available</small>`;
       }
