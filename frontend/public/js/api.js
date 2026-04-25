@@ -126,9 +126,11 @@ export async function fetchProperties(options = {}) {
     console.log("TARGET FULLY FUNDED PROPERTY:", targetProperty);
   }
 
-  if (options.clientFilter === "funded" && Array.isArray(properties)) {
-    properties = properties.filter(isFullyFunded);
-  }
+  // Do not filter here.
+  // Filtering is handled in main.js after the full response is returned.
+  // if (options.clientFilter === "funded" && Array.isArray(properties)) {
+  //   properties = properties.filter(isFullyFunded);
+  // }
 
   console.log("[fetchProperties] Response count:", data?.count, "data length:", data?.data?.length);
 
