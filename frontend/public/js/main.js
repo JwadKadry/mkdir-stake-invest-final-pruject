@@ -15,6 +15,11 @@ let lastLoadedProperties = [];
 let activeTab = "available"; // available | funded | pending
 const PAGE_SIZE = 24;
 let currentPage = 1;
+const TAB_LOAD_OPTIONS = {
+  available: { status: "available", sort: "newest" },
+  funded: { status: "funded", sort: "funded_desc" },
+  pending: { status: "pending", sort: "newest" },
+};
 
 // ✅ Apply tab filter to list
 function applyTabFilter(list) {
@@ -73,50 +78,14 @@ if (typeof window !== 'undefined') {
 export async function loadPropertiesByCity(city, page = 1, limit = 12) {
   if (!city) return;
   
-  currentPage = page; // Update current page
-  setLoading(true);
-  clearError();
-  
-  try {
-    // If status filter is active, use the new aggregation API
-    if (activeTab === "funded" || activeTab === "available" || activeTab === "pending") {
-      await loadWithCurrentFilters();
-      return;
-    }
-
-    // Otherwise use old logic for backward compatibility
-    const params = {
-      city: city,
-      page: page.toString(),
-      limit: limit.toString(),
-    };
-    
-    // Get type filter if selected
-    const typeFilter = document.getElementById("typeFilter")?.value;
-    if (typeFilter && typeFilter !== "ALL" && typeFilter !== "ALL TYPES") {
-      params.type = typeFilter;
-    }
-    
-    const data = await fetchProperties(params);
-    let properties = data.data || [];
-
-    // ✅ Filter by text search if address1 (search query) is provided
-    const searchQuery = document.getElementById("address1")?.value.trim() || "";
-    if (searchQuery) {
-      properties = properties.filter(p => matchesQuery(p, searchQuery));
-    }
-
-    // ✅ Save last loaded properties (no local filtering - server already filtered)
-    lastLoadedProperties = properties;
-    renderResults(lastLoadedProperties);
-    renderPagination(data.total || 0, data.page || page, data.limit || limit);
-    setMetaText(properties.length ? `נמצאו ${data.total || properties.length} נכסים` : "");
-  } catch (err) {
-    console.error("Error loading properties:", err);
-    showError("שגיאה בטעינת נכסים");
-  } finally {
-    setLoading(false);
-  }
+  currentPage = page;
+  await loadProperties({
+    page,
+    city,
+    type: getSelectedType(),
+    address: document.getElementById("address1")?.value.trim() || "",
+    limit,
+  });
 }
 
 // Expose to window for cities-autocomplete.js (standalone script)
@@ -172,27 +141,45 @@ function matchesQuery(property, query) {
 // ========================================
 // Properties Search Logic
 // ========================================
-async function loadAndRender(params = {}) {
+async function loadProperties(options = {}) {
   clearError();
   setMessage("");
   setLoading(true);
 
-    try {
-      const res = await fetchProperties(params);
-      let properties = applyTabFilter(res.data || []);
+  try {
+      const {
+        page = 1,
+        status = "",
+        sort = "",
+        city = "",
+        type = "",
+        address = "",
+        limit = PAGE_SIZE,
+      } = options;
 
-      // ✅ Filter by text search if address1 (search query) is provided
-      const searchQuery = document.getElementById("address1")?.value.trim() || "";
-      if (searchQuery) {
-        properties = properties.filter(p => matchesQuery(p, searchQuery));
+      const res = await fetchProperties({
+        page,
+        status,
+        sort,
+        city,
+        type,
+        address,
+        limit,
+      });
+      let properties = res.data || res.items || res.properties || [];
+
+      if (status) {
+        properties = applyTabFilter(properties);
+      } else if (address) {
+        properties = properties.filter((property) => matchesQuery(property, address));
       }
 
-      // ✅ Save last loaded properties after local funding filter
       lastLoadedProperties = properties;
-      const count = properties.length;
-      setMetaText(`נמצאו ${count} נכסים`);
-
       renderResults(lastLoadedProperties);
+
+      const total = status ? properties.length : (res.total || properties.length);
+      renderPagination(total, Number(res.page || page), Number(res.limit || limit));
+      setMetaText(properties.length ? `נמצאו ${total} נכסים` : "לא נמצאו נכסים");
   } catch (e) {
     showError(e.message || "שגיאה בטעינת נכסים");
   } finally {
@@ -201,7 +188,6 @@ async function loadAndRender(params = {}) {
 }
 
 function getFilterParamsFromUI() {
-  const address1 = document.getElementById("address1")?.value.trim() || "";
   const cityInputEl = document.getElementById("cityInput");
   const city = cityInputEl?.value.trim() || "";
 
@@ -214,16 +200,14 @@ function getFilterParamsFromUI() {
     return null;
   }
 
-  const params = { city, limit: 12, page: 1 };
-
-  if (address1) {
-    params.q = address1; // 🔍 חיפוש טקסט בתוך העיר
-  }
-
-  const type = document.getElementById("typeFilter")?.value;
-  if (type && type !== "ALL") params.type = type;
-
-  return params;
+  return {
+    page: 1,
+    city,
+    type: getSelectedType(),
+    address: document.getElementById("address1")?.value.trim() || "",
+    sort: "newest",
+    limit: PAGE_SIZE,
+  };
 }
 
 document.getElementById("filtersForm").addEventListener("submit", async (e) => {
@@ -232,14 +216,18 @@ document.getElementById("filtersForm").addEventListener("submit", async (e) => {
   
   // If we have status filter active, use loadWithCurrentFilters
   if (activeTab === "funded" || activeTab === "available" || activeTab === "pending") {
-    await loadWithCurrentFilters();
+    await loadProperties({
+      page: 1,
+      ...getTabLoadOptions(activeTab),
+      limit: PAGE_SIZE,
+    });
   } else {
     const params = getFilterParamsFromUI();
     if (!params) {
       showError("הזן עיר לחיפוש");
       return;
     }
-    await loadAndRender(params);
+    await loadProperties(params);
   }
 });
 
@@ -251,124 +239,37 @@ document.getElementById("resetBtn").addEventListener("click", async () => {
   // hideDropdown is from cities-autocomplete.js, might not be available
   const cityDropdown = document.getElementById("cityDropdown");
   if (cityDropdown) cityDropdown.classList.add("hidden");
-  await loadAndRender({});
+  await loadProperties({
+    page: 1,
+    ...getTabLoadOptions(activeTab),
+    limit: PAGE_SIZE,
+  });
 });
 
-// ========================================
-// Load Random Properties (for homepage)
-// ========================================
-async function loadRandomProperties() {
-  const results = document.getElementById("results");
-  if (!results) return;
-  
-  setLoading(true);
-  clearError();
-  setMetaText("טוען נכסים...");
-  
-  try {
-    // ✅ Use apiFetch with random=true (note: random doesn't support status filter)
-    const res = await apiFetch(`/api/properties?random=true&limit=20`);
-    
-    const json = await res.json();
-    let properties = json.data || [];
-
-    // ✅ Filter by text search if address1 (search query) is provided
-    const searchQuery = document.getElementById("address1")?.value.trim() || "";
-    if (searchQuery) {
-      properties = properties.filter(p => matchesQuery(p, searchQuery));
-    }
-
-    // ✅ Save last loaded properties (for random, we do local filtering if status tab is active)
-    lastLoadedProperties = properties;
-    const visibleProperties = applyTabFilter(lastLoadedProperties);
-    const count = visibleProperties.length;
-    setMetaText(count > 0 ? `נמצאו ${count} נכסים` : "לא נמצאו נכסים");
-    renderResults(visibleProperties);
-  } catch (err) {
-    console.error("Error loading random properties:", err);
-    showError("שגיאה בטעינת נכסים");
-    setMetaText("הזן עיר לחיפוש נכסים");
-  } finally {
-    setLoading(false);
-  }
-}
-
-// ========================================
-// Build Query Parameters
-// ========================================
-function buildQuery() {
-  const params = new URLSearchParams();
-
-  params.set("page", "1");
-  params.set("limit", "250");
-  params.set("sort", "funded_desc"); // מיון: "התקדמות מימון" קודם
-
-  const cityInputEl = document.getElementById("cityInput");
-  const city = cityInputEl?.value?.trim();
-  const address1 = document.getElementById("address1")?.value?.trim();
-
-  // funded / pending = מכל הערים (לא כולל city)
-  if (activeTab !== "funded" && activeTab !== "pending" && city) {
-    params.set("city", city);
-  }
-  
-  if (address1) {
-    params.set("q", address1);
-  }
-
+function getSelectedType() {
   const type = document.getElementById("typeFilter")?.value;
-  if (type && type !== "ALL" && type !== "ALL TYPES") {
-    params.set("type", type);
-  }
-
-  return params.toString();
+  return type && type !== "ALL" && type !== "ALL TYPES" ? type : "";
 }
 
-// ========================================
-// Load with current filters and status
-// ========================================
-async function loadWithCurrentFilters() {
-  setLoading(true);
-  clearError();
+function getTabLoadOptions(tabName) {
+  return TAB_LOAD_OPTIONS[tabName] || { status: "", sort: "newest" };
+}
 
-  try {
-    // Status tabs are filtered locally to keep funding logic consistent with price-based calculations
-    if (activeTab === "funded" || activeTab === "available" || activeTab === "pending") {
-      const qs = buildQuery();
-      const res = await fetch(`/api/properties?${qs}`, { credentials: "include" });
-      const json = await res.json();
-
-      if (json.status === "OK") {
-        lastLoadedProperties = json.data || [];
-        const filteredProperties = applyTabFilter(lastLoadedProperties);
-        const totalFiltered = filteredProperties.length;
-        const startIdx = (currentPage - 1) * PAGE_SIZE;
-        const pagedProperties = filteredProperties.slice(startIdx, startIdx + PAGE_SIZE);
-
-        renderResults(pagedProperties);
-        renderPagination(totalFiltered, currentPage, PAGE_SIZE);
-        setMetaText(totalFiltered ? `נמצאו ${totalFiltered} נכסים` : "לא נמצאו נכסים");
-      } else {
-        showError(json.message || "שגיאה בטעינת נכסים");
-      }
-    } else {
-      // No status filter - use existing logic
-      const params = getFilterParamsFromUI();
-      
-      if (params) {
-        // We have city filters - use loadAndRender
-        await loadAndRender(params);
-      } else {
-        // No city filters - might be random properties or initial load
-        await loadRandomProperties();
-      }
-    }
-  } catch (err) {
-    console.error("Error loading properties:", err);
-    showError("שגיאה בטעינת נכסים");
-  } finally {
-    setLoading(false);
+function loadCurrentView() {
+  if (activeTab === "funded" || activeTab === "available" || activeTab === "pending") {
+    return loadProperties({
+      page: currentPage,
+      ...getTabLoadOptions(activeTab),
+      limit: PAGE_SIZE,
+    });
   }
+
+  const params = getFilterParamsFromUI();
+  return loadProperties({
+    ...(params || {}),
+    page: currentPage,
+    limit: PAGE_SIZE,
+  });
 }
 
 // ========================================
@@ -388,14 +289,14 @@ function renderPagination(total, page, limit) {
   document.getElementById("prevPage")?.addEventListener("click", async () => {
     if (currentPage > 1) {
       currentPage--;
-      await loadWithCurrentFilters();
+      await loadCurrentView();
     }
   });
 
   document.getElementById("nextPage")?.addEventListener("click", async () => {
     if (currentPage < totalPages) {
       currentPage++;
-      await loadWithCurrentFilters();
+      await loadCurrentView();
     }
   });
 }
@@ -412,8 +313,12 @@ function initTabs() {
 
       activeTab = btn.dataset.tab || "available";
       currentPage = 1; // ✅ Reset to page 1 when changing tabs
-      
-      await loadWithCurrentFilters();
+
+      await loadProperties({
+        page: 1,
+        ...getTabLoadOptions(activeTab),
+        limit: PAGE_SIZE,
+      });
     });
   });
 }
@@ -425,5 +330,9 @@ function initTabs() {
   if (!results) return;
 
   initTabs();
-  await loadRandomProperties();
+  await loadProperties({
+    page: 1,
+    ...getTabLoadOptions(activeTab),
+    limit: PAGE_SIZE,
+  });
 })();

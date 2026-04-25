@@ -47,24 +47,58 @@ async function requestJson(url) {
   return data;
 }
 
-export async function fetchProperties(params = {}) {
-  const qs = new URLSearchParams();
-  Object.entries(params).forEach(([k, v]) => {
-    if (v !== undefined && v !== null && v !== "") qs.set(k, v);
-  });
-  const queryString = qs.toString();
-  const url = `/api/properties${queryString ? `?${queryString}` : ""}`;
-  
-  // 🔍 DEBUG: log request URL
+export function buildPropertiesUrl({
+  page = 1,
+  status = "",
+  sort = "",
+  city = "",
+  type = "",
+  address = "",
+  limit = "",
+} = {}) {
+  const params = new URLSearchParams();
+
+  params.set("page", String(page));
+
+  if (limit) {
+    params.set("limit", String(limit));
+  }
+
+  if (status) {
+    params.set("status", status);
+  } else if (city || type || address) {
+    if (city) params.set("city", city);
+    if (type) params.set("type", type);
+    if (address) params.set("q", address);
+  } else {
+    params.set("random", "true");
+  }
+
+  if (sort) {
+    params.set("sort", sort);
+  }
+
+  return `${BASE_URL}?${params.toString()}`;
+}
+
+export async function fetchProperties(options = {}) {
+  const url = buildPropertiesUrl(options);
+
   console.log("[fetchProperties] URL:", url);
-  
-  const r = await fetch(url, { credentials: "include" });
-  const json = await r.json();
-  
-  // 🔍 DEBUG: log response
-  console.log("[fetchProperties] Response count:", json?.count, "data length:", json?.data?.length);
-  
-  return json;
+
+  const response = await fetch(url, { credentials: "include" });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error("Failed to load properties:", response.status, errorText);
+    throw new Error(`Failed to load properties (${response.status})`);
+  }
+
+  const data = await response.json();
+
+  console.log("[fetchProperties] Response count:", data?.count, "data length:", data?.data?.length);
+
+  return data;
 }
 
 /**
