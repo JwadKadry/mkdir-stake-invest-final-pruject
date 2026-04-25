@@ -1,4 +1,6 @@
 // public/js/api.js
+import { isFullyFunded } from "./funding.js";
+
 const BASE_URL = "/api/properties";
 
 /**
@@ -49,23 +51,23 @@ async function requestJson(url) {
 
 export function buildPropertiesUrl({
   page = 1,
+  limit = 24,
   status = "",
+  random = false,
   sort = "",
   city = "",
   type = "",
   address = "",
-  limit = "",
 } = {}) {
   const params = new URLSearchParams();
 
   params.set("page", String(page));
-
-  if (limit) {
-    params.set("limit", String(limit));
-  }
+  params.set("limit", String(limit));
 
   if (status) {
     params.set("status", status);
+  } else if (random) {
+    params.set("random", "true");
   } else if (city || type || address) {
     if (city) params.set("city", city);
     if (type) params.set("type", type);
@@ -95,10 +97,27 @@ export async function fetchProperties(options = {}) {
   }
 
   const data = await response.json();
+  let properties = data?.properties || data?.items || data?.results || data?.data || data || [];
+
+  if (options.clientFilter === "funded" && Array.isArray(properties)) {
+    properties = properties.filter(isFullyFunded);
+  }
 
   console.log("[fetchProperties] Response count:", data?.count, "data length:", data?.data?.length);
 
-  return data;
+  if (Array.isArray(data)) {
+    return properties;
+  }
+
+  return {
+    ...data,
+    data: properties,
+    items: Array.isArray(data?.items) ? properties : data?.items,
+    properties: Array.isArray(data?.properties) ? properties : data?.properties,
+    results: Array.isArray(data?.results) ? properties : data?.results,
+    total: options.clientFilter === "funded" ? properties.length : data?.total,
+    count: options.clientFilter === "funded" ? properties.length : data?.count,
+  };
 }
 
 /**

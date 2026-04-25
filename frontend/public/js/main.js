@@ -17,7 +17,7 @@ const PAGE_SIZE = 24;
 let currentPage = 1;
 const TAB_LOAD_OPTIONS = {
   available: { status: "available", sort: "newest" },
-  funded: { status: "funded", sort: "funded_desc" },
+  funded: { status: "", random: true, sort: "funded_desc", clientFilter: "funded" },
   pending: { status: "pending", sort: "newest" },
 };
 
@@ -150,25 +150,31 @@ async function loadProperties(options = {}) {
       const {
         page = 1,
         status = "",
+        random = false,
         sort = "",
         city = "",
         type = "",
         address = "",
+        clientFilter = "",
         limit = PAGE_SIZE,
       } = options;
 
       const res = await fetchProperties({
         page,
         status,
+        random,
         sort,
         city,
         type,
         address,
+        clientFilter,
         limit,
       });
       let properties = res.data || res.items || res.properties || [];
 
       if (status) {
+        properties = applyTabFilter(properties);
+      } else if (clientFilter === "funded") {
         properties = applyTabFilter(properties);
       } else if (address) {
         properties = properties.filter((property) => matchesQuery(property, address));
@@ -177,7 +183,7 @@ async function loadProperties(options = {}) {
       lastLoadedProperties = properties;
       renderResults(lastLoadedProperties);
 
-      const total = status ? properties.length : (res.total || properties.length);
+      const total = (status || clientFilter) ? properties.length : (res.total || properties.length);
       renderPagination(total, Number(res.page || page), Number(res.limit || limit));
       setMetaText(properties.length ? `נמצאו ${total} נכסים` : "לא נמצאו נכסים");
   } catch (e) {

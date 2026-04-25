@@ -8,12 +8,20 @@ export function getPropertyPrice(property) {
 }
 
 export function getInvestedAmount(property) {
-  return toFundingNumber(property?.investedAmount ?? property?.totalInvested ?? 0);
+  return toFundingNumber(
+    property?.investedAmount ??
+    property?.totalInvested ??
+    property?.fundedAmount ??
+    property?.raisedAmount ??
+    property?.currentFunding ??
+    property?.totalRaised ??
+    0
+  );
 }
 
 export function isFullyFunded(property) {
   const price = Number(property?.price || 0);
-  const investedAmount = Number(property?.investedAmount || 0);
+  const investedAmount = getInvestedAmount(property);
 
   return price > 0 && investedAmount >= price;
 }
